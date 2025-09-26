@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "204960821690",
+    "project_id": "commune-62dfa",
+    "storage_bucket": "commune-62dfa.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:204960821690:android:99825d60cc7a309d542d83",
+        "android_client_info": {
+          "package_name": "com.muhammadusamaghafoor.commune"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBijWrXNBLLfaQcmxgUwLtL_nnH-CG5dto"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:204960821690:android:85a531f5624c7887542d83",
+        "android_client_info": {
+          "package_name": "com.muhammadusamaghafoor.commune"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBijWrXNBLLfaQcmxgUwLtL_nnH-CG5dto"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
