@@ -24,7 +24,7 @@ Future<void> initPushNotifications() async {
     badge: true,
     sound: true,
   );
-  FirebaseMessaging.instance.getInitialMessage().then(handleMessage);
+  // FirebaseMessaging.instance.getInitialMessage().then(handleMessage);
 }
 
 class FirebaseApi {
