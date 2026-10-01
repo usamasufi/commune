@@ -1,6 +1,7 @@
 import 'package:commune/controllers/auth_controller.dart';
 import 'package:commune/res/spacing/app_spacing.dart';
 import 'package:commune/res/styles/app_styles.dart';
+import 'package:commune/utils/input_formatters.dart';
 import 'package:commune/widgets/custom_field.dart';
 import 'package:commune/widgets/logo.dart';
 import 'package:flutter/cupertino.dart';
@@ -68,7 +69,6 @@ class _RegisterViewState extends State<RegisterView> {
                   preefixIcon: Icon(CupertinoIcons.person),
                   kType: TextInputType.name,
                   controller: registerController.nameController,
-                  // inputFormatters: [],
                   errorText: registerController.nameError.value.isEmpty
                       ? null
                       : registerController.nameError.value,
@@ -82,7 +82,7 @@ class _RegisterViewState extends State<RegisterView> {
                   preefixIcon: Icon(CupertinoIcons.phone),
                   kType: TextInputType.numberWithOptions(),
                   controller: registerController.numberController,
-                  inputFormatters: [PhoneNumberFormatter()],
+                  inputFormatters: [PkPhoneFormatter()],
                   errorText: registerController.numberError.value.isEmpty
                       ? null
                       : registerController.numberError.value,
@@ -132,7 +132,7 @@ class _RegisterViewState extends State<RegisterView> {
                   preefixIcon: Icon(CupertinoIcons.lock),
                   kType: TextInputType.visiblePassword,
                   controller: registerController.passwordController,
-                  inputFormatters: [PasswordFormatter()],
+                  inputFormatters: [LengthLimitingTextInputFormatter(64)],
                   errorText: registerController.passwordError.value.isEmpty
                       ? null
                       : registerController.passwordError.value,
@@ -140,12 +140,19 @@ class _RegisterViewState extends State<RegisterView> {
               ),
 
               AppSpacing.v48,
-              ElevatedButton(
-                onPressed: () {
-                  registerController.validateFields();
-                  registerController.registerUser(context);
-                },
-                child: Text("Varify Email"),
+              Obx(
+                () => ElevatedButton(
+                  onPressed: registerController.isLoading.value
+                      ? null
+                      : () => registerController.registerUser(context),
+                  child: registerController.isLoading.value
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Verify Email'),
+                ),
               ),
               AppSpacing.v16,
               Text.rich(

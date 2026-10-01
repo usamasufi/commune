@@ -25,18 +25,9 @@ class AppRoutes {
       case register:
         return MaterialPageRoute(builder: (_) => const RegisterView());
       case varification:
-        // final args = settings.arguments as String?;
-
-        // if (args == null) {
-        //   return MaterialPageRoute(
-        //     builder: (_) =>
-        //         const Scaffold(body: Center(child: Text("Invalid arguments"))),
-        //   );
-        // }
+        final email = settings.arguments as String? ?? '';
         return MaterialPageRoute(
-          builder: (_) => const VarificationView(
-            // varificationId: "varificationId"
-          ),
+          builder: (_) => VarificationView(email: email),
         );
       case login:
         return MaterialPageRoute(builder: (_) => const LoginView());
@@ -46,21 +37,17 @@ class AppRoutes {
         return MaterialPageRoute(builder: (_) => const StartChatView());
       case chat:
         final args = settings.arguments as Map<String, dynamic>?;
-
-        if (args == null || args["name"] == null || args["number"] == null) {
+        final name = args?['name'] as String?;
+        final number = args?['number'] as String?;
+        if (name == null || number == null) {
           return MaterialPageRoute(
             builder: (_) => const Scaffold(
-              body: Center(child: Text("Invalid chat arguments")),
+              body: Center(child: Text('Invalid chat arguments')),
             ),
           );
         }
-
         return MaterialPageRoute(
-          builder: (_) => ChatView(
-            name: args["name"] as String,
-            number: args["number"] as String,
-            signedIn: args["signedIn"] as bool? ?? false, // ✅ safe default
-          ),
+          builder: (_) => ChatView(name: name, number: number),
         );
 
       default:

@@ -3,10 +3,8 @@
 import 'package:commune/controllers/auth_controller.dart';
 import 'package:commune/res/spacing/app_spacing.dart';
 import 'package:commune/res/styles/app_styles.dart';
-import 'package:commune/utils/utils.dart';
 import 'package:commune/widgets/custom_field.dart';
 import 'package:commune/widgets/logo.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -90,7 +88,7 @@ class _LoginViewState extends State<LoginView> {
                   preefixIcon: Icon(CupertinoIcons.lock),
                   kType: TextInputType.visiblePassword,
                   controller: loginController.loginPassController,
-                  inputFormatters: [PasswordFormatter()],
+                  inputFormatters: [LengthLimitingTextInputFormatter(64)],
                   errorText: loginController.loginPassError.value.isEmpty
                       ? null
                       : loginController.loginPassError.value,
@@ -99,35 +97,17 @@ class _LoginViewState extends State<LoginView> {
               AppSpacing.v48,
               ElevatedButton(
                 onPressed: () async {
-                  loginController.loginValidations();
-                  if (loginController.loginEmailController.text.isNotEmpty &&
-                      loginController.loginPassController.text.isNotEmpty) {
-                    final userCredential = await loginController
-                        .loginUserWithEmailPassword(context);
-
-                    if (userCredential != null) {
-                      User? user = FirebaseAuth.instance.currentUser;
-                      await user?.reload();
-                        user = FirebaseAuth.instance.currentUser;
-
-                        if (user != null && user.emailVerified) {
-                          context.showSnackBar("✅ Login successful!");
-                          Navigator.pushNamedAndRemoveUntil(
-                            context,
-                            "/home",
-                            (route) => false,
-                          );
-                          loginController.clearLoginFields();
-                      } else {
-                        context.showSnackBar(
-                          "⚠️ Please verify your email before logging in.",
-                        );
-                        await FirebaseAuth.instance.signOut();
-                      }
-                    }
-                  } else {
-                    context.showSnackBar("Please fill all the fields");
-                  }
+                  if (!loginController.loginValidations()) return;
+                  final cred = await loginController.loginUserWithEmailPassword(
+                    context,
+                  );
+                  if (cred == null || !context.mounted) return;
+                  loginController.clearLoginFields();
+                  Navigator.pushNamedAndRemoveUntil(
+                    context,
+                    '/home',
+                    (route) => false,
+                  );
                 },
                 child: Text("Login"),
               ),

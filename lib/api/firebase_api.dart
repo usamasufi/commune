@@ -1,38 +1,51 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 
+@pragma('vm:entry-point')
 Future<void> handleBackgroundMessage(RemoteMessage message) async {
-  print("Notification Title: ${message.notification!.title}");
-  print("Notification Body: ${message.notification!.body}");
-  print("Notification Payload: ${message.data}");
-}
-
-void handleMessage(BuildContext context, RemoteMessage? message) {
-  if (message == null) return;
-  Navigator.pushNamedAndRemoveUntil(
-    context,
-    '/home',
-    arguments: message,
-    (route) => false,
-  );
-}
-
-Future<void> initPushNotifications() async {
-  await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
-    alert: true,
-    badge: true,
-    sound: true,
-  );
-  // FirebaseMessaging.instance.getInitialMessage().then(handleMessage);
+  debugPrint('BG message ${message.messageId}: ${message.data}');
 }
 
 class FirebaseApi {
-  final _firebaseMessaging = FirebaseMessaging.instance;
+  final _messaging = FirebaseMessaging.instance;
+  static StreamSubscription<String>? _refreshSub;
 
   Future<void> initNotifications() async {
-    await _firebaseMessaging.requestPermission();
-    final fCMToken = await _firebaseMessaging.getToken();
-    print("Token: $fCMToken");
-    FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage);
+    try {
+      await _messaging.requestPermission();
+      await _saveToken(await _messaging.getToken());
+      await _refreshSub?.cancel();
+      _refreshSub = _messaging.onTokenRefresh.listen(_saveToken);
+    } catch (e) {
+      debugPrint('Notification init failed: $e');
+    }
+  }
+
+  Future<void> clearToken() async {
+    try {
+      await _refreshSub?.cancel();
+      _refreshSub = null;
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid != null) {
+        await FirebaseFirestore.instance.collection('users').doc(uid).update({
+          'fcmToken': FieldValue.delete(),
+        });
+      }
+      await _messaging.deleteToken();
+    } catch (e) {
+      debugPrint('clearToken failed: $e');
+    }
+  }
+
+  Future<void> _saveToken(String? token) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (token == null || uid == null) return;
+    await FirebaseFirestore.instance.collection('users').doc(uid).set({
+      'fcmToken': token,
+    }, SetOptions(merge: true));
   }
 }

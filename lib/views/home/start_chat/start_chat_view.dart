@@ -1,10 +1,10 @@
 // ignore_for_file: use_build_context_synchronously
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:commune/controllers/chat_controller.dart';
 import 'package:commune/controllers/start_chat_controller.dart';
 import 'package:commune/res/styles/app_styles.dart';
+import 'package:commune/utils/phone_utils.dart';
 import 'package:commune/utils/utils.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -19,31 +19,40 @@ class StartChatView extends StatefulWidget {
 
 class _StartChatViewState extends State<StartChatView> {
   final startChatVC = Get.put(StartChatController());
+  final _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    _searchController.addListener(_filterContacts);
     _loadContacts();
-    startChatVC.searchController.addListener(_filterContacts);
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadContacts() async {
     final status = await Permission.contacts.request();
-    if (status.isGranted) {
-      final contacts = await ContactsService.getContacts(withThumbnails: false);
-      setState(() {
-        startChatVC.contacts = contacts.toList();
-        startChatVC.filteredContacts = startChatVC.contacts;
-        startChatVC.isLoading = false;
-      });
-    } else {
+    if (!mounted) return;
+    if (!status.isGranted) {
       setState(() => startChatVC.isLoading = false);
-      context.showSnackBar("Contacts permission denied");
+      context.showSnackBar('Contacts permission denied');
+      return;
     }
+    final contacts = await ContactsService.getContacts(withThumbnails: false);
+    if (!mounted) return;
+    setState(() {
+      startChatVC.contacts = contacts.toList();
+      startChatVC.filteredContacts = startChatVC.contacts;
+      startChatVC.isLoading = false;
+    });
   }
 
   void _filterContacts() {
-    final rawQuery = startChatVC.searchController.text.trim();
+    final rawQuery = _searchController.text.trim();
     final normalizedQuery = _normalizeNumber(rawQuery);
 
     Map<String, String> tempMatched = {};
@@ -163,13 +172,13 @@ class _StartChatViewState extends State<StartChatView> {
 
   @override
   Widget build(BuildContext context) {
-    final query = startChatVC.searchController.text.trim();
+    final query = _searchController.text.trim();
 
     return Scaffold(
       appBar: AppBar(
         leadingWidth: 35,
         title: TextField(
-          controller: startChatVC.searchController,
+          controller: _searchController,
           decoration: const InputDecoration(
             hintText: "Search contacts",
             border: InputBorder.none,
@@ -214,48 +223,37 @@ class _StartChatViewState extends State<StartChatView> {
                       query,
                       isNumber: true, // ✅ normalize number search
                     ),
-
                     onTap: () async {
-                      final rawNumber = contact.phones?.first.value ?? "";
-                      if (rawNumber.trim().isEmpty) {
-                        context.showSnackBar("Contact has no number");
+                      final key =
+                          contact.identifier ?? contact.hashCode.toString();
+                      final rawNumber =
+                          startChatVC.matchedNumbers[key] ??
+                          contact.phones?.firstOrNull?.value ??
+                          '';
+                      final number = PhoneUtils.normalize(rawNumber);
+                      if (number.isEmpty) {
+                        context.showSnackBar(
+                          'This contact has no valid Pakistani number',
+                        );
                         return;
                       }
 
-                      try {
-                        final user = FirebaseAuth.instance.currentUser!;
-
-                        // 🔹 Fetch user’s phone number from Firestore
-                        final userDoc = await FirebaseFirestore.instance
-                            .collection("users")
-                            .doc(user.uid)
-                            .get();
-
-                        final userNumber = userDoc.data()?["phone"] ?? "";
-
-                        final convId = await startChatVC
-                            .createOrGetConversation(
-                              currentUserId: user.uid,
-                              currentUserNumber: userNumber,
-                              contactNumber: rawNumber,
-                              contactName: contact.displayName ?? "Unknown",
-                            );
-
-                       Navigator.pushNamedAndRemoveUntil(
-  context,
-  "/chat",
-  arguments: {
-    "id": convId,
-    "name": contact.displayName ?? "Unknown",
-    "number": rawNumber,
-    "signedIn": true,
-  },
-  (route) => false
-);
-
-                      } catch (e) {
-                        context.showSnackBar("Error: $e");
+                      final name = contact.displayName ?? number;
+                      final registered = await Get.find<ChatController>()
+                          .isPeerRegistered(number);
+                      if (!context.mounted) return;
+                      if (!registered) {
+                        context.showSnackBar(
+                          '$name is not on Commune yet. Ask them to join.',
+                        );
+                        return;
                       }
+
+                      Navigator.pushReplacementNamed(
+                        context,
+                        '/chat',
+                        arguments: {'name': name, 'number': number},
+                      );
                     },
                   );
                 },

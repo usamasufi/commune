@@ -6,22 +6,25 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-// import 'package:pin_code_fields/pin_code_fields.dart';
 
 class VarificationView extends StatefulWidget {
-  // final String varificationId;
-  const VarificationView({
-    super.key,
-    // required this.varificationId
-  });
+  final String email;
+  const VarificationView({super.key, required this.email});
 
   @override
   State<VarificationView> createState() => _VarificationViewState();
 }
 
 class _VarificationViewState extends State<VarificationView> {
-  // TextEditingController controller = TextEditingController();
   final varifyController = Get.put(AuthController());
+  late final _resendTap = TapGestureRecognizer()
+    ..onTap = () => varifyController.resendVerificationEmail(context);
+
+  @override
+  void dispose() {
+    _resendTap.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,7 +92,7 @@ class _VarificationViewState extends State<VarificationView> {
               Icon(CupertinoIcons.mail_solid, size: 35, color: AppStyles.blue),
               AppSpacing.v10,
               Text(
-                "We've sent an email to ${varifyController.emailController.text},\nvarify your email address and activate your account. The link in the email will expire in 10 minutes",
+                "We've sent an email to ${widget.email}.\nOpen the link in it, then tap the button below.",
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -112,16 +115,22 @@ class _VarificationViewState extends State<VarificationView> {
                 ),
               ),
               AppSpacing.v48,
-              ElevatedButton(
-                onPressed: () async {
-                  Navigator.pushNamedAndRemoveUntil(
-                    context,
-                    "/login",
-                    (route) => false,
-                  );
-                  varifyController.emailController.clear();
-                },
-                child: Text("Varify"),
+              Obx(
+                () => ElevatedButton(
+                  onPressed: varifyController.isLoading.value
+                      ? null
+                      : () => varifyController.checkVerification(context),
+                  child: varifyController.isLoading.value
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppStyles.blue,
+                          ),
+                        )
+                      : const Text("I've verified, continue"),
+                ),
               ),
             ],
           ),
