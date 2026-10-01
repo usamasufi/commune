@@ -129,7 +129,7 @@ class _HomeViewState extends State<HomeView> {
             final _ = chatVC.contactsVersion.value;
 
             if (me.isEmpty) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(child: CircularProgressIndicator(color: AppStyles.blue));
             }
             return StreamBuilder<ConversationDocs>(
               stream: chatVC.conversationsStream(),
@@ -138,7 +138,7 @@ class _HomeViewState extends State<HomeView> {
                   return const Center(child: Text('Could not load chats'));
                 }
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const Center(child: CircularProgressIndicator(color: AppStyles.blue));
                 }
 
                 final all = (snapshot.data ?? [])

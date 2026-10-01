@@ -149,7 +149,7 @@ class _RegisterViewState extends State<RegisterView> {
                       ? const SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppStyles.blue),
                         )
                       : const Text('Verify Email'),
                 ),

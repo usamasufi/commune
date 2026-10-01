@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:commune/controllers/chat_controller.dart';
 import 'package:commune/res/spacing/app_spacing.dart';
+import 'package:commune/res/styles/app_styles.dart';
 import 'package:commune/utils/utils.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -103,7 +104,7 @@ class _ChatViewState extends State<ChatView> {
                     return const Center(child: Text('Could not load messages'));
                   }
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const Center(child: CircularProgressIndicator(color: AppStyles.blue));
                   }
                   final docs = snapshot.data?.docs ?? [];
                   if (docs.isEmpty) {

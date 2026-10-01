@@ -190,7 +190,7 @@ class _StartChatViewState extends State<StartChatView> {
       ),
       body: SafeArea(
         child: startChatVC.isLoading
-            ? const Center(child: CircularProgressIndicator(strokeAlign: .25))
+            ? const Center(child: CircularProgressIndicator(strokeAlign: .25, color: AppStyles.blue))
             : startChatVC.filteredContacts.isEmpty
             ? const Center(child: Text("No contacts found"))
             : ListView.builder(
