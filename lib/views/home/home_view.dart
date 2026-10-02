@@ -86,7 +86,9 @@ class _HomeViewState extends State<HomeView> {
             controller: _searchController,
             onChanged: (v) => setState(() => _query = v.trim()),
             shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(100)),
+              ),
             ),
             textCapitalization: TextCapitalization.sentences,
             textStyle: WidgetStatePropertyAll(
@@ -129,7 +131,9 @@ class _HomeViewState extends State<HomeView> {
             final _ = chatVC.contactsVersion.value;
 
             if (me.isEmpty) {
-              return const Center(child: CircularProgressIndicator(color: AppStyles.blue));
+              return const Center(
+                child: CircularProgressIndicator(color: AppStyles.blue),
+              );
             }
             return StreamBuilder<ConversationDocs>(
               stream: chatVC.conversationsStream(),
@@ -138,7 +142,9 @@ class _HomeViewState extends State<HomeView> {
                   return const Center(child: Text('Could not load chats'));
                 }
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator(color: AppStyles.blue));
+                  return const Center(
+                    child: CircularProgressIndicator(color: AppStyles.blue),
+                  );
                 }
 
                 final all = (snapshot.data ?? [])
