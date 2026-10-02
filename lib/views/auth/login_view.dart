@@ -95,21 +95,33 @@ class _LoginViewState extends State<LoginView> {
                 ),
               ),
               AppSpacing.v48,
-              ElevatedButton(
-                onPressed: () async {
-                  if (!loginController.loginValidations()) return;
-                  final cred = await loginController.loginUserWithEmailPassword(
-                    context,
-                  );
-                  if (cred == null || !context.mounted) return;
-                  loginController.clearLoginFields();
-                  Navigator.pushNamedAndRemoveUntil(
-                    context,
-                    '/home',
-                    (route) => false,
-                  );
-                },
-                child: Text("Login"),
+              Obx(
+                () => ElevatedButton(
+                  onPressed: loginController.isLoading.value
+                      ? null
+                      : () async {
+                          if (!loginController.loginValidations()) return;
+                          final cred = await loginController
+                              .loginUserWithEmailPassword(context);
+                          if (cred == null || !context.mounted) return;
+                          loginController.clearLoginFields();
+                          Navigator.pushNamedAndRemoveUntil(
+                            context,
+                            '/home',
+                            (route) => false,
+                          );
+                        },
+                  child: loginController.isLoading.value
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppStyles.blue,
+                          ),
+                        )
+                      : const Text("Login"),
+                ),
               ),
               AppSpacing.v16,
               Text.rich(

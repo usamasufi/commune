@@ -6,6 +6,7 @@ import 'package:commune/views/home/start_chat/chat_view.dart';
 import 'package:commune/views/home/start_chat/start_chat_view.dart';
 import 'package:commune/views/splash/splash_view.dart';
 import 'package:flutter/material.dart';
+import 'package:commune/views/home/forward_view.dart';
 
 class AppRoutes {
   // Route names (don’t mistype strings)
@@ -16,6 +17,7 @@ class AppRoutes {
   static const String home = '/home';
   static const String startChat = '/startChat';
   static const String chat = '/chat';
+  static const String forward = '/forward';
 
   // Route generator
   static Route<dynamic> generateRoute(RouteSettings settings) {
@@ -49,6 +51,9 @@ class AppRoutes {
         return MaterialPageRoute(
           builder: (_) => ChatView(name: name, number: number),
         );
+      case forward:
+        final texts = settings.arguments as List<String>? ?? const [];
+        return MaterialPageRoute(builder: (_) => ForwardView(texts: texts));
 
       default:
         return MaterialPageRoute(

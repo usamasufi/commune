@@ -1,0 +1,199 @@
+import 'package:commune/models/chat_message.dart';
+import 'package:commune/res/spacing/app_spacing.dart';
+import 'package:commune/widgets/chat/message_bubble.dart';
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+class MessageInputBar extends StatefulWidget {
+  const MessageInputBar({
+    super.key,
+    required this.controller,
+    required this.onSend,
+    this.reply,
+    this.replyAuthor,
+    this.onCancelReply,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onSend;
+
+  /// Message being replied to; shows a preview above the field when set.
+  final ReplyPreview? reply;
+  final String? replyAuthor;
+  final VoidCallback? onCancelReply;
+
+  @override
+  State<MessageInputBar> createState() => _MessageInputBarState();
+}
+
+class _MessageInputBarState extends State<MessageInputBar> {
+  static const _pickerHeight = 260.0;
+
+  final _focusNode = FocusNode();
+  bool _showEmoji = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_onFocusChange);
+  }
+
+  @override
+  void dispose() {
+    _focusNode
+      ..removeListener(_onFocusChange)
+      ..dispose();
+    super.dispose();
+  }
+
+  /// Tapping the text field brings the keyboard back, so close the picker.
+  void _onFocusChange() {
+    if (_focusNode.hasFocus && _showEmoji) {
+      setState(() => _showEmoji = false);
+    }
+  }
+
+  void _toggleEmoji() {
+    if (_showEmoji) {
+      _focusNode.requestFocus(); // the focus listener hides the picker
+    } else {
+      _focusNode.unfocus();
+      setState(() => _showEmoji = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reply = widget.reply;
+
+    return PopScope(
+      // Back closes the emoji panel first, like WhatsApp.
+      canPop: !_showEmoji,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _showEmoji = false);
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (reply != null) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ReplyQuote(
+                          author: widget.replyAuthor ?? '',
+                          text: reply.text,
+                          accent: Colors.blueAccent,
+                          background: Colors.grey.shade200,
+                          textColor: Colors.black87,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 20),
+                        onPressed: widget.onCancelReply,
+                      ),
+                    ],
+                  ),
+                  AppSpacing.v4,
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          border: Border.all(),
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 32,
+                                minHeight: 32,
+                              ),
+                              icon: Icon(
+                                _showEmoji
+                                    ? Icons.keyboard_alt_outlined
+                                    : Icons.emoji_emotions_outlined,
+                                color: Colors.grey,
+                                size: 24,
+                              ),
+                              onPressed: _toggleEmoji,
+                            ),
+                            AppSpacing.h4,
+                            Expanded(
+                              child: TextField(
+                                controller: widget.controller,
+                                focusNode: _focusNode,
+                                decoration: const InputDecoration(
+                                  hintText: 'Type a message...',
+                                  border: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  errorBorder: InputBorder.none,
+                                  contentPadding: EdgeInsets.zero,
+                                ),
+                                onSubmitted: (_) => widget.onSend(),
+                              ),
+                            ),
+                            AppSpacing.h4,
+                            const Icon(
+                              Icons.attach_file,
+                              color: Colors.grey,
+                              size: 24,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    AppSpacing.h4,
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: Colors.blueAccent,
+                      child: IconButton(
+                        icon: const Icon(
+                          CupertinoIcons.paperplane,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        padding: const EdgeInsets.only(right: 2),
+                        onPressed: widget.onSend,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (_showEmoji)
+            SizedBox(
+              height: _pickerHeight,
+              child: EmojiPicker(
+                // Inserts at the cursor and handles backspace by itself.
+                textEditingController: widget.controller,
+                config: Config(
+                  height: _pickerHeight,
+                  checkPlatformCompatibility: true,
+                  emojiViewConfig: EmojiViewConfig(
+                    emojiSizeMax:
+                        28 *
+                        (defaultTargetPlatform == TargetPlatform.iOS
+                            ? 1.2
+                            : 1.0),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

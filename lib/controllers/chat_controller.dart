@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:commune/models/chat_message.dart';
 import 'package:commune/utils/phone_utils.dart';
 import 'package:contacts_service_plus/contacts_service_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -28,12 +31,22 @@ class ChatController extends GetxController {
 
   Stream<ConversationDocs>? _conversations;
 
+  /// Latest visible conversations; used to look up timestamps when deleting.
+  ConversationDocs _latestDocs = const [];
+
+  /// Last emitted conversations. A broadcast stream doesn't replay its latest
+  /// event to late listeners, so screens opened later start from this.
+  ConversationDocs get latestConversations => _latestDocs;
+
   @override
   void onInit() {
     super.onInit();
     _loadProfile();
     _loadContacts();
   }
+
+  DocumentReference<Map<String, dynamic>> _conversationRef(String id) =>
+      _firestore.collection('conversations').doc(id);
 
   /// uid of a registered user, or null if that number hasn't registered.
   Future<String?> _uidFor(String normalizedNumber) async {
@@ -58,6 +71,38 @@ class ChatController extends GetxController {
     }
   }
 
+  // ───────────────────────── Per-user conversation fields ─────────────────────
+
+  /// Reads `data[field][number]` from per-user maps like `unread`, `lastRead`
+  /// and `clearedAt`.
+  T? perUser<T>(Map<String, dynamic>? data, String field, String number) =>
+      (data?[field] as Map?)?[number] as T?;
+
+  /// Messages sent to me that I haven't opened yet.
+  int unreadOf(Map<String, dynamic>? data) =>
+      perUser<num>(data, 'unread', myNumber.value)?.toInt() ?? 0;
+
+  /// A chat I deleted stays hidden until a newer message arrives.
+  bool isConversationHidden(Map<String, dynamic> data) {
+    final clearedAt = perUser<Timestamp>(data, 'clearedAt', myNumber.value);
+    final last = data['lastMessageTime'] as Timestamp?;
+    return clearedAt != null && last != null && last.compareTo(clearedAt) <= 0;
+  }
+
+  /// Drops messages I deleted, and anything from before I cleared the chat.
+  List<ChatMessage> visibleMessages(
+    List<ChatMessage> all,
+    Map<String, dynamic>? conversation,
+  ) {
+    final me = myNumber.value;
+    final clearedAt = perUser<Timestamp>(conversation, 'clearedAt', me);
+    return all
+        .where((m) => !m.deletedFor.contains(me) && m.isNewerThan(clearedAt))
+        .toList();
+  }
+
+  // ───────────────────────────────── Streams ──────────────────────────────────
+
   Stream<ConversationDocs> conversationsStream() {
     int time(Map<String, dynamic> d) =>
         (d['lastMessageTime'] as Timestamp?)?.millisecondsSinceEpoch ??
@@ -68,16 +113,34 @@ class ChatController extends GetxController {
         .where('participantUids', arrayContains: _auth.currentUser!.uid)
         .snapshots()
         .map((snap) {
-          final docs = snap.docs.toList()
-            ..sort((a, b) => time(b.data()).compareTo(time(a.data())));
-          return docs;
+          final docs =
+              snap.docs.where((d) => !isConversationHidden(d.data())).toList()
+                ..sort((a, b) => time(b.data()).compareTo(time(a.data())));
+          return _latestDocs = docs;
         });
   }
+
+  Stream<DocumentSnapshot<Map<String, dynamic>>> conversationStream(
+    String convId,
+  ) => _conversationRef(convId).snapshots();
+
+  /// Newest first. Metadata changes are included so a message flips from
+  /// "pending" (clock) to "sent" the moment the server confirms it.
+  Stream<List<ChatMessage>> messagesStream(String convId) =>
+      _conversationRef(convId)
+          .collection('messages')
+          .orderBy('timestamp', descending: true)
+          .snapshots(includeMetadataChanges: true)
+          .map((snap) => snap.docs.map(ChatMessage.fromDoc).toList());
+
+  // ───────────────────────────────── Actions ──────────────────────────────────
 
   Future<void> sendMessage({
     required String peerNumber,
     required String peerName,
     required String text,
+    ReplyPreview? replyTo,
+    bool waitForServer = true,
   }) async {
     final me = myNumber.value;
     final peer = PhoneUtils.normalize(peerNumber);
@@ -94,9 +157,7 @@ class ChatController extends GetxController {
     final uidOf = {me: myUid, peer: peerUid};
     final uids = numbers.map((n) => uidOf[n]!).toList();
 
-    final convRef = _firestore
-        .collection('conversations')
-        .doc(numbers.join('_'));
+    final convRef = _conversationRef(numbers.join('_'));
 
     // Don't store "+92..." / "You" as a saved name; it would hide real names.
     final saveLabel =
@@ -108,6 +169,7 @@ class ChatController extends GetxController {
         'participantUids': uids,
         if (saveLabel) 'names': {peer: peerName},
         if (myName.isNotEmpty) 'profileNames': {me: myName},
+        if (peer != me) 'unread': {peer: FieldValue.increment(1)},
         'lastMessage': text,
         'lastMessageTime': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true))
@@ -115,9 +177,91 @@ class ChatController extends GetxController {
         'text': text,
         'sender': me,
         'timestamp': FieldValue.serverTimestamp(),
+        if (replyTo != null) 'replyTo': replyTo.toMap(),
       });
-    await batch.commit();
+    //   await batch.commit();
+    // }
+    final commit = batch.commit();
+    if (waitForServer) {
+      await commit;
+    } else {
+      // The write is already queued locally (and works offline); only the
+      // server's confirmation is not awaited.
+      unawaited(
+        commit.catchError((Object e) {
+          debugPrint('ChatController.sendMessage commit failed: $e');
+        }),
+      );
+    }
   }
+
+  /// Sends the same messages, in order, to each chat in [peers]. Returns how
+  /// many chats could not be reached.
+  Future<int> forwardMessages({
+    required List<String> texts,
+    required Iterable<String> peers,
+  }) async {
+    var failed = 0;
+    for (final peer in peers) {
+      try {
+        for (final text in texts) {
+          await sendMessage(
+            peerNumber: peer,
+            peerName: '', // the chat already exists, so no name to save
+            text: text,
+            waitForServer: false,
+          );
+        }
+      } catch (e) {
+        failed++;
+        debugPrint('ChatController.forwardMessages to $peer failed: $e');
+      }
+    }
+    return failed;
+  }
+
+  /// I've seen everything in this chat: clear my badge and let the sender
+  /// see the blue ticks.
+  Future<void> markRead(String convId) async {
+    final me = myNumber.value;
+    if (me.isEmpty) return;
+    try {
+      await _conversationRef(
+        convId,
+      ).update({'unread.$me': 0, 'lastRead.$me': FieldValue.serverTimestamp()});
+    } catch (e) {
+      debugPrint('ChatController.markRead failed: $e');
+    }
+  }
+
+  /// "Delete for me": other participants keep their copy.
+  Future<void> deleteMessages(String convId, Iterable<String> messageIds) {
+    final messages = _conversationRef(convId).collection('messages');
+    final batch = _firestore.batch();
+    for (final id in messageIds) {
+      batch.update(messages.doc(id), {
+        'deletedFor': FieldValue.arrayUnion([myNumber.value]),
+      });
+    }
+    return batch.commit();
+  }
+
+  /// "Delete chat for me": everything up to the latest message is hidden from
+  /// my side. A newer message brings the chat back, showing only new messages.
+  Future<void> deleteConversations(Set<String> convIds) {
+    final me = myNumber.value;
+    final batch = _firestore.batch();
+    for (final doc in _latestDocs.where((d) => convIds.contains(d.id))) {
+      // Cutoff is the server's own stamp of the last message, so differences
+      // between device clocks don't matter.
+      final cutoff =
+          doc.data()['lastMessageTime'] as Timestamp? ?? Timestamp.now();
+      batch.update(doc.reference, {'clearedAt.$me': cutoff, 'unread.$me': 0});
+    }
+    return batch.commit();
+  }
+
+  // ───────────────────────────────── Profile ──────────────────────────────────
 
   Future<void> _loadProfile() async {
     final uid = _auth.currentUser?.uid;
@@ -151,6 +295,14 @@ class ChatController extends GetxController {
     } catch (e) {
       debugPrint('ChatController._loadContacts failed: $e');
     }
+  }
+
+  /// The other participant's number (my own number for a chat with myself).
+  String peerNumberOf(Map<String, dynamic> data) {
+    final me = myNumber.value;
+    return List<String>.from(
+      data['participantsNumbers'] ?? const [],
+    ).firstWhere((n) => n != me, orElse: () => me);
   }
 
   /// Phone contact name -> name I saved when messaging -> their own

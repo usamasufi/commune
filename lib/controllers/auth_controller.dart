@@ -1,5 +1,3 @@
-// ignore_for_file: use_build_context_synchronously
-
 import 'package:commune/utils/phone_utils.dart';
 import 'package:commune/utils/utils.dart';
 import 'package:flutter/material.dart';
@@ -329,6 +327,9 @@ class AuthController extends GetxController {
   Future<UserCredential?> loginUserWithEmailPassword(
     BuildContext context,
   ) async {
+    if (isLoading.value) return null;
+    isLoading.value = true;
+
     try {
       final userCredential = await FirebaseAuth.instance
           .signInWithEmailAndPassword(
@@ -338,7 +339,7 @@ class AuthController extends GetxController {
 
       // ✅ Check email verification
       final user = userCredential.user;
-      if (user != null && !user.emailVerified) {
+      if (user != null && !user.emailVerified && context.mounted) {
         context.showSnackBar("Please verify your email before logging in.");
         await FirebaseAuth.instance.signOut();
         return null;
@@ -372,11 +373,17 @@ class AuthController extends GetxController {
           errorMessage = "Login failed. Please try again.";
       }
 
-      context.showSnackBar("❌ $errorMessage");
+      if (context.mounted) {
+        context.showSnackBar("❌ $errorMessage");
+      }
       return null;
     } catch (e) {
-      context.showSnackBar("❌ Unexpected error: ${e.toString()}");
+      if (context.mounted) {
+        context.showSnackBar("❌ Unexpected error: ${e.toString()}");
+      }
       return null;
+    } finally {
+      isLoading.value = false;
     }
   }
 }

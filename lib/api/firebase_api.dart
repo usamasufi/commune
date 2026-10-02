@@ -16,8 +16,11 @@ class FirebaseApi {
 
   Future<void> initNotifications() async {
     try {
-      await _messaging.requestPermission();
-      await _saveToken(await _messaging.getToken());
+      final settings = await _messaging.requestPermission();
+      debugPrint('Notification permission: ${settings.authorizationStatus}');
+      final token = await _messaging.getToken();
+      debugPrint('FCM token: ${token == null ? 'null' : 'received'}');
+      await _saveToken(token);
       await _refreshSub?.cancel();
       _refreshSub = _messaging.onTokenRefresh.listen(_saveToken);
     } catch (e) {
