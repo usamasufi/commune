@@ -1,6 +1,7 @@
 import 'package:commune/controllers/chat_controller.dart';
 import 'package:commune/res/styles/app_styles.dart';
 import 'package:commune/utils/selection_state.dart';
+import 'package:commune/widgets/contact_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -64,15 +65,7 @@ class _ForwardViewState extends State<ForwardView> {
                     onChanged: _sending ? null : (_) => _picked.toggle(peer),
                     activeColor: AppStyles.blue,
                     controlAffinity: ListTileControlAffinity.trailing,
-                    secondary: CircleAvatar(
-                      backgroundColor: Colors.blueAccent,
-                      child: Text(
-                        name.isNotEmpty
-                            ? name.characters.first.toUpperCase()
-                            : '?',
-                        style: const TextStyle(color: Colors.white),
-                      ),
-                    ),
+                    secondary: ContactAvatar(name: name, seed: peer),
                     title: Text(
                       name,
                       maxLines: 1,

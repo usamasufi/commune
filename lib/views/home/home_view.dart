@@ -8,9 +8,14 @@ import 'package:commune/utils/dialogs.dart';
 import 'package:commune/utils/selection_state.dart';
 import 'package:commune/utils/time_utils.dart';
 import 'package:commune/utils/utils.dart';
+import 'package:commune/widgets/contact_avatar.dart';
 import 'package:commune/widgets/logo.dart';
 import 'package:commune/widgets/selection_app_bar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:commune/controllers/presence_controller.dart';
+import 'package:commune/models/presence.dart';
+import 'package:commune/widgets/expiry_builder.dart';
 import 'package:get/get.dart';
 
 class HomeView extends StatefulWidget {
@@ -28,6 +33,7 @@ class _ChatItem {
     required this.lastMessage,
     required this.time,
     required this.unread,
+    required this.typingAt,
   });
 
   final String id;
@@ -36,6 +42,7 @@ class _ChatItem {
   final String lastMessage;
   final Timestamp? time;
   final int unread;
+  final Timestamp? typingAt;
 }
 
 class _HomeViewState extends State<HomeView> {
@@ -48,6 +55,7 @@ class _HomeViewState extends State<HomeView> {
   void initState() {
     super.initState();
     FirebaseApi().initNotifications();
+    Get.put(PresenceController()); // keeps my online / last-seen up to date
   }
 
   @override
@@ -66,6 +74,7 @@ class _HomeViewState extends State<HomeView> {
       lastMessage: data['lastMessage'] as String? ?? '',
       time: data['lastMessageTime'] as Timestamp?,
       unread: chatVC.unreadOf(data),
+      typingAt: chatVC.typingAtOf(data, peer),
     );
   }
 
@@ -112,12 +121,17 @@ class _HomeViewState extends State<HomeView> {
     );
   }
 
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _query = '');
+  }
+
   @override
   Widget build(BuildContext context) {
     return _selection.backGuard(
       child: Scaffold(
         appBar: PreferredSize(
-          preferredSize: const Size(double.infinity, 48),
+          preferredSize: const Size.fromHeight(kToolbarHeight),
           child: Obx(
             () => _selection.isActive
                 ? SelectionAppBar(
@@ -130,53 +144,62 @@ class _HomeViewState extends State<HomeView> {
                       ),
                     ],
                   )
-                : _buildSearchAppBar(context),
+                : _buildAppBar(context),
           ),
         ),
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Obx(() {
-              final me = chatVC.myNumber.value;
-              // Subscribes this Obx so names refresh once contacts load.
-              final _ = chatVC.contactsVersion.value;
+          child: Column(
+            children: [
+              _buildSearchField(context),
+              Expanded(
+                child: Obx(() {
+                  final me = chatVC.myNumber.value;
+                  // Subscribes this Obx so names refresh once contacts load.
+                  final _ = chatVC.contactsVersion.value;
 
-              if (me.isEmpty) {
-                return const Center(
-                  child: CircularProgressIndicator(color: AppStyles.blue),
-                );
-              }
-              return StreamBuilder<ConversationDocs>(
-                stream: chatVC.conversationsStream(),
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return const Center(child: Text('Could not load chats'));
-                  }
-                  if (snapshot.connectionState == ConnectionState.waiting) {
+                  if (me.isEmpty) {
                     return const Center(
                       child: CircularProgressIndicator(color: AppStyles.blue),
                     );
                   }
+                  return StreamBuilder<ConversationDocs>(
+                    stream: chatVC.conversationsStream(),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return const Center(
+                          child: Text('Could not load chats'),
+                        );
+                      }
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(
+                          child: CircularProgressIndicator(
+                            color: AppStyles.blue,
+                          ),
+                        );
+                      }
 
-                  final all = (snapshot.data ?? []).map(_toItem).toList();
-                  if (all.isEmpty) return _emptyState(context);
+                      final all = (snapshot.data ?? []).map(_toItem).toList();
+                      if (all.isEmpty) return _emptyState(context);
 
-                  final items = all.where(_matches).toList();
-                  if (items.isEmpty) {
-                    return const Center(child: Text('No chats found'));
-                  }
+                      final items = all.where(_matches).toList();
+                      if (items.isEmpty) {
+                        return Center(child: Text('No chats match "$_query"'));
+                      }
 
-                  return ListView.separated(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => const Divider(height: 0),
-                    itemBuilder: (context, index) =>
-                        _buildChatTile(context, items[index]),
+                      return ListView.builder(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        // Keeps the last chat clear of the floating button.
+                        padding: const EdgeInsets.only(bottom: 88),
+                        itemCount: items.length,
+                        itemBuilder: (context, index) =>
+                            _buildChatTile(context, items[index]),
+                      );
+                    },
                   );
-                },
-              );
-            }),
+                }),
+              ),
+            ],
           ),
         ),
         floatingActionButton: Obx(
@@ -195,29 +218,13 @@ class _HomeViewState extends State<HomeView> {
     );
   }
 
-  AppBar _buildSearchAppBar(BuildContext context) {
+  AppBar _buildAppBar(BuildContext context) {
     return AppBar(
-      title: SearchBar(
-        controller: _searchController,
-        onChanged: (v) => setState(() => _query = v.trim()),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
-        ),
-        textCapitalization: TextCapitalization.sentences,
-        textStyle: WidgetStatePropertyAll(
-          Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
-        ),
-        hintText: 'Search...',
-        hintStyle: WidgetStatePropertyAll(
-          Theme.of(context).textTheme.bodyMedium,
-        ),
-        backgroundColor: WidgetStatePropertyAll(
-          AppStyles.grey.withValues(alpha: 0.3),
-        ),
-        surfaceTintColor: WidgetStatePropertyAll(AppStyles.transparent),
-        elevation: const WidgetStatePropertyAll(0),
+      title: Text(
+        'Commune',
+        style: Theme.of(
+          context,
+        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
       ),
       actions: [
         PopupMenuButton<String>(
@@ -236,32 +243,107 @@ class _HomeViewState extends State<HomeView> {
     );
   }
 
+  Widget _buildSearchField(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: SearchBar(
+        controller: _searchController,
+        onChanged: (v) => setState(() => _query = v.trim()),
+        constraints: const BoxConstraints(minHeight: 48),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
+        ),
+        textCapitalization: TextCapitalization.sentences,
+        textStyle: WidgetStatePropertyAll(
+          Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+        ),
+        hintText: 'Search chats or numbers',
+        hintStyle: WidgetStatePropertyAll(
+          Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
+        ),
+        leading: Icon(Icons.search, color: Colors.grey[600]),
+        trailing: [
+          if (_query.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: 'Clear',
+              onPressed: _clearSearch,
+            ),
+        ],
+        backgroundColor: WidgetStatePropertyAll(
+          AppStyles.grey.withValues(alpha: 0.18),
+        ),
+        surfaceTintColor: WidgetStatePropertyAll(AppStyles.transparent),
+        elevation: const WidgetStatePropertyAll(0),
+      ),
+    );
+  }
+
   Widget _buildChatTile(BuildContext context, _ChatItem item) {
+    final hasUnread = item.unread > 0;
     return Obx(() {
       final selected = _selection.contains(item.id);
       return ListTile(
         selected: selected,
         selectedTileColor: AppStyles.blue.withValues(alpha: 0.1),
-        leading: CircleAvatar(
-          backgroundColor: Colors.blueAccent,
-          child: selected
-              ? const Icon(Icons.check, color: Colors.white)
-              : Text(
-                  item.name.isNotEmpty
-                      ? item.name.characters.first.toUpperCase()
-                      : '?',
-                  style: const TextStyle(color: Colors.white),
-                ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        leading: ContactAvatar(
+          name: item.name,
+          seed: item.peer,
+          radius: 26,
+          selected: selected,
         ),
-        title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-          item.lastMessage,
+        title: Text(
+          item.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w500,
+          ),
+        ),
+        // subtitle: Text(
+        //   item.lastMessage,
+        //   maxLines: 1,
+        //   overflow: TextOverflow.ellipsis,
+        //   // Unread chats read darker, so they stand out in the list.
+        //   style: TextStyle(
+        //     color: hasUnread ? Colors.black87 : Colors.grey[600],
+        //     fontWeight: hasUnread ? FontWeight.w500 : FontWeight.normal,
+        //   ),
+        // ),
+        // "typing..." replaces the last message while they type.
+        subtitle: ExpiryBuilder(
+          deadlines: [Typing.until(item.typingAt)],
+          builder: (_) => Typing.isActive(item.typingAt, DateTime.now())
+              ? const Text(
+                  'typing...',
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: AppStyles.blue,
+                    fontWeight: FontWeight.w500,
+                  ),
+                )
+              : Text(
+                  item.lastMessage,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  // Unread chats read darker, so they stand out in the list.
+                  style: TextStyle(
+                    color: hasUnread ? Colors.black87 : Colors.grey[600],
+                    fontWeight: hasUnread ? FontWeight.w500 : FontWeight.normal,
+                  ),
+                ),
         ),
         trailing: _buildTrailing(context, item),
         onTap: () => _onTileTap(item),
-        onLongPress: () => _selection.toggle(item.id),
+        onLongPress: () {
+          HapticFeedback.selectionClick();
+          _selection.toggle(item.id);
+        },
       );
     });
   }

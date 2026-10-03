@@ -20,7 +20,7 @@ class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     return AppBar(
       leading: IconButton(icon: const Icon(Icons.close), onPressed: onClose),
-      title: Text('$count selected'),
+      title: Text('$count selected', style: TextStyle(fontSize: 16)),
       actions: actions,
     );
   }

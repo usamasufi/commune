@@ -13,4 +13,9 @@ class PhoneUtils {
     }
     return n.length == 12 ? n : '';
   }
+
+  /// "923020888268" -> "+92 302 0888268". Anything else is returned as is.
+  static String display(String normalized) => normalized.length == 12
+      ? '+${normalized.substring(0, 2)} ${normalized.substring(2, 5)} ${normalized.substring(5)}'
+      : normalized;
 }

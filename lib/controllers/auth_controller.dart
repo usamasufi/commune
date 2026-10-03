@@ -1,3 +1,4 @@
+import 'package:commune/controllers/presence_controller.dart';
 import 'package:commune/utils/phone_utils.dart';
 import 'package:commune/utils/utils.dart';
 import 'package:flutter/material.dart';
@@ -279,6 +280,12 @@ class AuthController extends GetxController {
   }
 
   Future<void> logout(BuildContext context) async {
+    // Mark me offline while still signed in. It depends on ChatController, so
+    // it is dropped first; the next account then starts fresh.
+    if (Get.isRegistered<PresenceController>()) {
+      await Get.find<PresenceController>().stop();
+      await Get.delete<PresenceController>(force: true);
+    }
     await FirebaseApi().clearToken(); // needs auth, so before signOut
     await _auth.signOut();
     // Otherwise the next account would inherit the old number/stream.

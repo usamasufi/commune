@@ -1,4 +1,5 @@
 import 'package:commune/models/chat_message.dart';
+import 'package:commune/res/spacing/app_spacing.dart';
 import 'package:commune/utils/time_utils.dart';
 import 'package:flutter/material.dart';
 
@@ -36,14 +37,14 @@ class ReplyQuote extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // if (author != null)
-            //   Text(
-            //     author!,
-            //     style: style?.copyWith(
-            //       color: accent,
-            //       fontWeight: FontWeight.w600,
-            //     ),
-            //   ),
+            if (author != null)
+              Text(
+                author!,
+                style: style?.copyWith(
+                  color: accent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             Text(
               text,
               maxLines: 2,
@@ -63,14 +64,13 @@ class MessageBubble extends StatelessWidget {
     required this.message,
     required this.isMe,
     required this.isSeen,
-    this.replyAuthor,
+    // this.replyAuthor,
   });
 
   static const _padding = EdgeInsets.fromLTRB(12, 8, 10, 6);
 
   /// A reply bubble is never narrower than this, so the quote stays readable.
   static const _minReplyWidth = 140.0;
-
   final ChatMessage message;
   final bool isMe;
 
@@ -78,7 +78,7 @@ class MessageBubble extends StatelessWidget {
   final bool isSeen;
 
   /// Name shown on the quoted message ("You" or the contact's name).
-  final String? replyAuthor;
+  // final String? replyAuthor;
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +92,7 @@ class MessageBubble extends StatelessWidget {
       children: [
         if (reply != null) ...[
           ReplyQuote(
-            author: replyAuthor ?? '',
+            // author: replyAuthor ?? '',
             text: reply.text,
             accent: isMe ? Colors.white : Colors.blueAccent,
             background: isMe
@@ -100,10 +100,13 @@ class MessageBubble extends StatelessWidget {
                 : Colors.black.withValues(alpha: 0.06),
             textColor: textColor,
           ),
-          const SizedBox(height: 6),
+          AppSpacing.v6,
         ],
-        Text(message.text, style: TextStyle(color: textColor)),
-        const SizedBox(height: 2),
+        // Text(message.text, style: TextStyle(color: textColor)),
+        message.deletedForEveryone
+            ? _DeletedText(color: textColor)
+            : Text(message.text, style: TextStyle(color: textColor)),
+        AppSpacing.v2,
         Align(
           alignment: Alignment.centerRight,
           child: _MessageMeta(message: message, isMe: isMe, isSeen: isSeen),
@@ -152,6 +155,31 @@ class MessageBubble extends StatelessWidget {
     painter.dispose();
     // +1 guards against sub-pixel rounding wrapping the last word.
     return (textWidth + 1).clamp(_minReplyWidth, maxContent).toDouble();
+  }
+}
+
+/// Placeholder for a message that was deleted for everyone.
+class _DeletedText extends StatelessWidget {
+  const _DeletedText({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final faded = color.withValues(alpha: 0.7);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.block, size: 14, color: faded),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            ChatMessage.deletedText,
+            style: TextStyle(color: faded, fontStyle: FontStyle.italic),
+          ),
+        ),
+      ],
+    );
   }
 }
 

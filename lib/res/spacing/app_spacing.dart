@@ -4,6 +4,7 @@ class AppSpacing {
   // Vertical Spacing
   static const SizedBox v2 = SizedBox(height: 2);
   static const SizedBox v4 = SizedBox(height: 4);
+  static const SizedBox v6 = SizedBox(height: 6);
   static const SizedBox v8 = SizedBox(height: 8);
   static const SizedBox v10 = SizedBox(height: 10);
   static const SizedBox v12 = SizedBox(height: 12);
@@ -18,6 +19,7 @@ class AppSpacing {
   // Horizontal Spacing
   static const SizedBox h2 = SizedBox(width: 2);
   static const SizedBox h4 = SizedBox(width: 4);
+  static const SizedBox h6 = SizedBox(width: 6);
   static const SizedBox h8 = SizedBox(width: 8);
   static const SizedBox h10 = SizedBox(width: 10);
   static const SizedBox h12 = SizedBox(width: 12);

@@ -30,3 +30,38 @@ Future<bool> confirmDialog(
   );
   return result ?? false;
 }
+
+enum DeleteScope { forMe, forEveryone }
+
+/// Asks how to delete messages. Returns null if cancelled.
+Future<DeleteScope?> deleteMessagesDialog(
+  BuildContext context, {
+  required int count,
+  required bool canDeleteForEveryone,
+}) {
+  return showDialog<DeleteScope>(
+    context: context,
+    builder: (dialogContext) => SimpleDialog(
+      title: Text(count == 1 ? 'Delete message?' : 'Delete $count messages?'),
+      children: [
+        if (canDeleteForEveryone)
+          SimpleDialogOption(
+            onPressed: () =>
+                Navigator.pop(dialogContext, DeleteScope.forEveryone),
+            child: const Text(
+              'Delete for everyone',
+              style: TextStyle(color: AppStyles.red),
+            ),
+          ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(dialogContext, DeleteScope.forMe),
+          child: const Text('Delete for me'),
+        ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+}

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:commune/controllers/chat_controller.dart';
 import 'package:commune/models/chat_message.dart';
+import 'package:commune/res/spacing/app_spacing.dart';
 import 'package:commune/res/styles/app_styles.dart';
 import 'package:commune/routes/app_routes.dart';
 import 'package:commune/utils/dialogs.dart';
@@ -12,7 +13,9 @@ import 'package:commune/utils/utils.dart';
 import 'package:commune/widgets/chat/day_chip.dart';
 import 'package:commune/widgets/chat/message_bubble.dart';
 import 'package:commune/widgets/chat/message_input_bar.dart';
+import 'package:commune/widgets/chat/peer_status.dart';
 import 'package:commune/widgets/chat/swipe_to_reply.dart';
+import 'package:commune/widgets/contact_avatar.dart';
 import 'package:commune/widgets/selection_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -48,11 +51,13 @@ class _ChatViewState extends State<ChatView> with WidgetsBindingObserver {
   _conversation; // unread / lastRead / clearedAt live here
   bool _loadFailed = false;
   bool _inForeground = true;
+  String _lastDraft = '';
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _textController.addListener(_onTextChanged);
     // Subscribed once here (not in build), so rebuilds never re-subscribe.
     _messagesSub = _chatVC
         .messagesStream(_convId)
@@ -81,6 +86,8 @@ class _ChatViewState extends State<ChatView> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _messagesSub?.cancel();
     _convSub?.cancel();
+    _textController.removeListener(_onTextChanged);
+    _chatVC.stopTyping(_convId);
     _textController.dispose();
     super.dispose();
   }
@@ -88,7 +95,20 @@ class _ChatViewState extends State<ChatView> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _inForeground = state == AppLifecycleState.resumed;
+    if (!_inForeground) _chatVC.stopTyping(_convId);
     _markReadIfNeeded();
+  }
+
+  /// Tells the other person I'm typing. Cursor moves don't count, only edits.
+  void _onTextChanged() {
+    final draft = _textController.text.trim();
+    if (draft == _lastDraft) return;
+    _lastDraft = draft;
+    if (draft.isEmpty) {
+      _chatVC.stopTyping(_convId);
+    } else {
+      _chatVC.notifyTyping(_convId, _peer);
+    }
   }
 
   /// Only while this screen is actually in front of the person.
@@ -136,7 +156,7 @@ class _ChatViewState extends State<ChatView> with WidgetsBindingObserver {
     final id = _selection.ids.first;
     final message = _messages?.where((m) => m.id == id).firstOrNull;
     _selection.clear();
-    if (message != null) _startReply(message);
+    if (message != null && !message.deletedForEveryone) _startReply(message);
   }
 
   /// Selected messages, oldest first (the list itself is newest first).
@@ -144,15 +164,28 @@ class _ChatViewState extends State<ChatView> with WidgetsBindingObserver {
     ...?_messages?.where((m) => _selection.contains(m.id)).toList().reversed,
   ];
 
+  /// Selected messages that still have content (not deleted for everyone).
+  List<ChatMessage> _selectedContent() =>
+      _selectedMessages().where((m) => !m.deletedForEveryone).toList();
+
   Future<void> _copySelected() async {
-    final text = _selectedMessages().map((m) => m.text).join('\n');
+    final selected = _selectedContent();
+    if (selected.isEmpty) {
+      context.showSnackBar('Nothing to copy');
+      return;
+    }
+    final text = selected.map((m) => m.text).join('\n');
     _selection.clear();
     await Clipboard.setData(ClipboardData(text: text));
     if (mounted) context.showSnackBar('Copied');
   }
 
   Future<void> _forwardSelected() async {
-    final texts = _selectedMessages().map((m) => m.text).toList();
+    final texts = _selectedContent().map((m) => m.text).toList();
+    if (texts.isEmpty) {
+      context.showSnackBar('Nothing to forward');
+      return;
+    }
     // The screen returns how many chats failed, or null if it was cancelled.
     // No <int> on pushNamed: AppRoutes builds MaterialPageRoute<dynamic>, so a
     // typed call fails its cast. Check the type of the result instead.
@@ -172,19 +205,34 @@ class _ChatViewState extends State<ChatView> with WidgetsBindingObserver {
   }
 
   Future<void> _deleteSelected() async {
-    final ids = _selection.ids;
-    final ok = await confirmDialog(
-      context,
-      title: ids.length == 1
-          ? 'Delete message?'
-          : 'Delete ${ids.length} messages?',
-      message:
-          'This only removes them for you. The other person keeps their copy.',
+    final selected = _selectedMessages();
+    if (selected.isEmpty) return;
+    final me = _chatVC.myNumber.value;
+    // Only my own, already-sent, not-yet-deleted messages can be pulled back.
+    final canDeleteForEveryone = selected.every(
+      (m) => m.sender == me && !m.isPending && !m.deletedForEveryone,
     );
-    if (!ok) return;
+    final scope = await deleteMessagesDialog(
+      context,
+      count: selected.length,
+      canDeleteForEveryone: canDeleteForEveryone,
+    );
+    if (scope == null) return;
+
+    final ids = selected.map((m) => m.id).toList();
+    final newestId = _messages?.firstOrNull?.id;
     _selection.clear();
     try {
-      await _chatVC.deleteMessages(_convId, ids);
+      switch (scope) {
+        case DeleteScope.forMe:
+          await _chatVC.deleteMessages(_convId, ids);
+        case DeleteScope.forEveryone:
+          await _chatVC.deleteMessagesForEveryone(
+            _convId,
+            ids,
+            updatesLastMessage: ids.contains(newestId),
+          );
+      }
     } catch (_) {
       if (mounted) context.showSnackBar('Could not delete messages');
     }
@@ -224,7 +272,49 @@ class _ChatViewState extends State<ChatView> with WidgetsBindingObserver {
                       ),
                     ],
                   )
-                : AppBar(title: Text(widget.name)),
+                : AppBar(
+                    title: InkWell(
+                      onTap: () => Navigator.pushNamed(
+                        context,
+                        AppRoutes.contactDetails,
+                        arguments: {
+                          'name': widget.name,
+                          'number': widget.number,
+                        },
+                      ),
+                      child: Row(
+                        children: [
+                          ContactAvatar(
+                            name: widget.name,
+                            seed: _peer,
+                            radius: 16,
+                          ),
+                          AppSpacing.h8,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  widget.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 18),
+                                ),
+                                PeerStatus(
+                                  peer: _peer,
+                                  typingAt: _chatVC.typingAtOf(
+                                    _conversation,
+                                    _peer,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
           ),
         ),
         body: SafeArea(
@@ -316,7 +406,7 @@ class _ChatViewState extends State<ChatView> with WidgetsBindingObserver {
       final selecting = _selection.isActive;
       final selected = _selection.contains(message.id);
       return SwipeToReply(
-        enabled: !selecting,
+        enabled: !selecting && !message.deletedForEveryone,
         onReply: () => _startReply(message),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,

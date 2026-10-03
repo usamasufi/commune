@@ -42,3 +42,14 @@ String formatDayHeader(DateTime date) {
   if (diff < 7) return DateFormat('EEEE').format(t);
   return DateFormat('EEE, d MMM y').format(t);
 }
+
+/// "last seen today at 3:45 PM", "last seen yesterday at 3:45 PM",
+/// older -> "last seen 21/9/2026 at 3:45 PM".
+String formatLastSeen(DateTime date) {
+  final t = date.toLocal();
+  final diff = _calendarDaysBetween(t, DateTime.now());
+
+  if (diff <= 0) return 'last seen today at ${formatClock(t)}';
+  if (diff == 1) return 'last seen yesterday at ${formatClock(t)}';
+  return 'last seen ${t.day}/${t.month}/${t.year} at ${formatClock(t)}';
+}

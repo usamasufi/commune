@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:commune/models/chat_message.dart';
+import 'package:commune/models/presence.dart';
 import 'package:commune/utils/phone_utils.dart';
 import 'package:contacts_service_plus/contacts_service_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -31,6 +32,9 @@ class ChatController extends GetxController {
 
   Stream<ConversationDocs>? _conversations;
 
+  Timer? _typingIdleTimer;
+  DateTime? _typingWrittenAt;
+
   /// Latest visible conversations; used to look up timestamps when deleting.
   ConversationDocs _latestDocs = const [];
 
@@ -43,6 +47,12 @@ class ChatController extends GetxController {
     super.onInit();
     _loadProfile();
     _loadContacts();
+  }
+
+  @override
+  void onClose() {
+    _typingIdleTimer?.cancel();
+    super.onClose();
   }
 
   DocumentReference<Map<String, dynamic>> _conversationRef(String id) =>
@@ -220,6 +230,51 @@ class ChatController extends GetxController {
     return failed;
   }
 
+  // ───────────────────────────────── Typing ───────────────────────────────────
+
+  /// When [peer] last reported typing in this conversation's data.
+  Timestamp? typingAtOf(Map<String, dynamic>? data, String peer) =>
+      perUser<Timestamp>(data, 'typing', peer);
+
+  /// Call on every text change. Writes at most once per [Typing.refreshEvery],
+  /// and clears itself after [Typing.idleAfter] without typing.
+  void notifyTyping(String convId, String peer) {
+    if (peer == myNumber.value) return; // nobody to tell in a chat with myself
+    final now = DateTime.now();
+    final last = _typingWrittenAt;
+    if (last == null || now.difference(last) >= Typing.refreshEvery) {
+      _typingWrittenAt = now;
+      _writeTyping(convId, typing: true);
+    }
+    _typingIdleTimer?.cancel();
+    _typingIdleTimer = Timer(Typing.idleAfter, () => stopTyping(convId));
+  }
+
+  void stopTyping(String convId) {
+    _typingIdleTimer?.cancel();
+    if (_typingWrittenAt == null) return;
+    _typingWrittenAt = null;
+    _writeTyping(convId, typing: false);
+  }
+
+  void _writeTyping(String convId, {required bool typing}) {
+    final me = myNumber.value;
+    if (me.isEmpty) return;
+    // A chat with no messages yet has no document to update; that's fine, the
+    // indicator simply starts once the first message exists.
+    unawaited(
+      _conversationRef(convId)
+          .update({
+            'typing.$me': typing
+                ? FieldValue.serverTimestamp()
+                : FieldValue.delete(),
+          })
+          .catchError((Object e) {
+            debugPrint('ChatController typing write failed: $e');
+          }),
+    );
+  }
+
   /// I've seen everything in this chat: clear my badge and let the sender
   /// see the blue ticks.
   Future<void> markRead(String convId) async {
@@ -242,6 +297,30 @@ class ChatController extends GetxController {
       batch.update(messages.doc(id), {
         'deletedFor': FieldValue.arrayUnion([myNumber.value]),
       });
+    }
+    return batch.commit();
+  }
+
+  /// "Delete for everyone": the text is wiped on the server, so the other
+  /// person loses it too. The rules only allow this on my own messages.
+  /// [updatesLastMessage]: one of these is the chat's newest message, so the
+  /// chat-list preview must stop showing its text.
+  Future<void> deleteMessagesForEveryone(
+    String convId,
+    Iterable<String> messageIds, {
+    required bool updatesLastMessage,
+  }) {
+    final convRef = _conversationRef(convId);
+    final batch = _firestore.batch();
+    for (final id in messageIds) {
+      batch.update(convRef.collection('messages').doc(id), {
+        'deletedForEveryone': true,
+        'text': '',
+        'replyTo': FieldValue.delete(),
+      });
+    }
+    if (updatesLastMessage) {
+      batch.update(convRef, {'lastMessage': ChatMessage.deletedText});
     }
     return batch.commit();
   }

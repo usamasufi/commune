@@ -31,6 +31,15 @@ class MessageInputBar extends StatefulWidget {
 class _MessageInputBarState extends State<MessageInputBar> {
   static const _pickerHeight = 260.0;
 
+  /// Height of a one-line input bar and of the send button.
+  static const _barHeight = 44.0;
+
+  /// Icon slot inside the bar: the bar height minus its 1px border.
+  static const _iconSlot = _barHeight - 2;
+
+  /// The field grows to this many lines, then scrolls.
+  static const _maxInputLines = 5;
+
   final _focusNode = FocusNode();
   bool _showEmoji = false;
 
@@ -103,21 +112,27 @@ class _MessageInputBarState extends State<MessageInputBar> {
                   AppSpacing.v4,
                 ],
                 Row(
+                  // Icons and the send button stay at the bottom as it grows.
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
                       child: Container(
+                        constraints: const BoxConstraints(
+                          minHeight: _barHeight,
+                        ),
                         decoration: BoxDecoration(
                           border: Border.all(),
-                          borderRadius: BorderRadius.circular(30),
+                          borderRadius: BorderRadius.circular(24),
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             IconButton(
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(
                                 minWidth: 32,
-                                minHeight: 32,
+                                minHeight: _iconSlot,
                               ),
                               icon: Icon(
                                 _showEmoji
@@ -133,22 +148,34 @@ class _MessageInputBarState extends State<MessageInputBar> {
                               child: TextField(
                                 controller: widget.controller,
                                 focusNode: _focusNode,
+                                // Grows with the text up to _maxInputLines,
+                                // then scrolls inside the field.
+                                minLines: 1,
+                                maxLines: _maxInputLines,
+                                keyboardType: TextInputType.multiline,
+                                textInputAction: TextInputAction.newline,
                                 decoration: const InputDecoration(
                                   hintText: 'Type a message...',
                                   border: InputBorder.none,
                                   focusedBorder: InputBorder.none,
                                   enabledBorder: InputBorder.none,
                                   errorBorder: InputBorder.none,
-                                  contentPadding: EdgeInsets.zero,
+                                  contentPadding: EdgeInsets.symmetric(
+                                    vertical: 9,
+                                  ),
                                 ),
-                                onSubmitted: (_) => widget.onSend(),
                               ),
                             ),
                             AppSpacing.h4,
-                            const Icon(
-                              Icons.attach_file,
-                              color: Colors.grey,
-                              size: 24,
+                            const SizedBox(
+                              height: _iconSlot,
+                              child: Center(
+                                child: Icon(
+                                  Icons.attach_file,
+                                  color: Colors.grey,
+                                  size: 24,
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -156,7 +183,7 @@ class _MessageInputBarState extends State<MessageInputBar> {
                     ),
                     AppSpacing.h4,
                     CircleAvatar(
-                      radius: 22,
+                      radius: _barHeight / 2,
                       backgroundColor: Colors.blueAccent,
                       child: IconButton(
                         icon: const Icon(

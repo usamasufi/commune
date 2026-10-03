@@ -1,6 +1,7 @@
 import 'package:commune/views/auth/varification_view.dart';
 import 'package:commune/views/auth/login_view.dart';
 import 'package:commune/views/auth/register_view.dart';
+import 'package:commune/views/home/contact_details_view.dart';
 import 'package:commune/views/home/home_view.dart';
 import 'package:commune/views/home/start_chat/chat_view.dart';
 import 'package:commune/views/home/start_chat/start_chat_view.dart';
@@ -18,6 +19,12 @@ class AppRoutes {
   static const String startChat = '/startChat';
   static const String chat = '/chat';
   static const String forward = '/forward';
+  static const String contactDetails = '/contactDetails';
+
+  static Route<dynamic> _invalidArguments(String screen) => MaterialPageRoute(
+    builder: (_) =>
+        Scaffold(body: Center(child: Text('Invalid $screen arguments'))),
+  );
 
   // Route generator
   static Route<dynamic> generateRoute(RouteSettings settings) {
@@ -54,6 +61,16 @@ class AppRoutes {
       case forward:
         final texts = settings.arguments as List<String>? ?? const [];
         return MaterialPageRoute(builder: (_) => ForwardView(texts: texts));
+      case contactDetails:
+        final args = settings.arguments as Map<String, dynamic>?;
+        final name = args?['name'] as String?;
+        final number = args?['number'] as String?;
+        if (name == null || number == null) {
+          return _invalidArguments('contact details');
+        }
+        return MaterialPageRoute(
+          builder: (_) => ContactDetailsView(name: name, number: number),
+        );
 
       default:
         return MaterialPageRoute(

@@ -30,8 +30,12 @@ class ChatMessage {
     required this.sentAt,
     required this.isPending,
     required this.deletedFor,
+    required this.deletedForEveryone,
     this.reply,
   });
+
+  /// Shown in place of a message its sender deleted for everyone.
+  static const deletedText = 'This message was deleted';
 
   factory ChatMessage.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data();
@@ -44,6 +48,8 @@ class ChatMessage {
       // True until the server has confirmed the write (e.g. while offline).
       isPending: doc.metadata.hasPendingWrites,
       deletedFor: List<String>.from(data['deletedFor'] ?? const []),
+      deletedForEveryone: data['deletedForEveryone'] as bool? ?? false,
+
       reply: reply == null
           ? null
           : ReplyPreview.fromMap(Map<String, dynamic>.from(reply)),
@@ -56,6 +62,7 @@ class ChatMessage {
   final Timestamp? sentAt;
   final bool isPending;
   final List<String> deletedFor;
+    final bool deletedForEveryone;
   final ReplyPreview? reply;
 
   /// Local time to display. A message the server hasn't stamped yet is "now".
