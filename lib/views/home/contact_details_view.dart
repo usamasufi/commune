@@ -1,5 +1,5 @@
 import 'package:commune/res/spacing/app_spacing.dart';
-import 'package:commune/res/styles/app_styles.dart';
+import 'package:commune/utils/context_extensions.dart';
 import 'package:commune/utils/phone_utils.dart';
 import 'package:commune/utils/utils.dart';
 import 'package:commune/widgets/contact_avatar.dart';
@@ -51,19 +51,21 @@ class ContactDetailsView extends StatelessWidget {
             Center(
               child: ContactAvatar(name: name, seed: _normalized, radius: 56),
             ),
-            AppSpacing.v16,
+            AppSpacing.lg.vGap,
             Text(
               name,
               textAlign: TextAlign.center,
               style: textTheme.headlineSmall,
             ),
-            AppSpacing.v4,
+            AppSpacing.xs.vGap,
             Text(
               _displayNumber,
               textAlign: TextAlign.center,
-              style: textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
+              style: textTheme.bodyMedium?.copyWith(
+                color: context.colors.textMuted,
+              ),
             ),
-            AppSpacing.v24,
+            AppSpacing.xl.vGap,
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -73,7 +75,7 @@ class ContactDetailsView extends StatelessWidget {
                   // We came from this chat, so going back is "message".
                   onTap: () => Navigator.pop(context),
                 ),
-                AppSpacing.h32,
+                AppSpacing.xxl.hGap,
                 _ActionButton(
                   icon: Icons.call_outlined,
                   label: 'Call',
@@ -81,7 +83,7 @@ class ContactDetailsView extends StatelessWidget {
                 ),
               ],
             ),
-            AppSpacing.v24,
+            AppSpacing.xl.vGap,
             const Divider(height: 0),
             ListTile(
               leading: const Icon(Icons.phone_outlined),
@@ -123,10 +125,10 @@ class _ActionButton extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 24,
-              backgroundColor: AppStyles.blue.withValues(alpha: 0.12),
-              child: Icon(icon, color: AppStyles.blue),
+              backgroundColor: context.colors.accentSoft,
+              child: Icon(icon, color: context.colors.accent),
             ),
-            AppSpacing.v4,
+            AppSpacing.xs.vGap,
             Text(label, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),

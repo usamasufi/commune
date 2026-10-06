@@ -1,7 +1,8 @@
 import 'package:commune/controllers/auth_controller.dart';
 import 'package:commune/res/spacing/app_spacing.dart';
-import 'package:commune/res/styles/app_styles.dart';
-import 'package:commune/widgets/logo.dart';
+import 'package:commune/utils/context_extensions.dart';
+import 'package:commune/widgets/app_button.dart';
+import 'package:commune/widgets/auth_header.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -31,105 +32,57 @@ class _VarificationViewState extends State<VarificationView> {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 5),
+          padding: AppInsets.authScreen,
           child: Column(
             children: [
-              AppSpacing.v48,
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  logo(),
-                  AppSpacing.h12,
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Commune",
-                        style: TextTheme.of(context).headlineLarge,
-                      ),
-                      AppSpacing.v8,
-                      Text(
-                        "Click on the link sent to\nyour email.",
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.grey[500],
-                        ),
-                        textAlign: TextAlign.left,
-                      ),
-                    ],
-                  ),
-                ],
+              AppSpacing.huge.vGap,
+              const AuthHeader(
+                alignment: MainAxisAlignment.center,
+                subtitle: "Click on the link sent to\nyour email.",
               ),
-              AppSpacing.v48,
+              AppSpacing.huge.vGap,
               Text(
-                "Varify your email",
+                "Verify your email",
                 style: Theme.of(
                   context,
                 ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
               ),
-              AppSpacing.v48,
-              // PinCodeTextField(
-              //   useHapticFeedback: true,
-              //   obscureText: true,
-              //   backgroundColor: AppStyles.white,
-              //   cursorHeight: 24,
-              //   cursorColor: AppStyles.black,
-              //   animationDuration: Duration(microseconds: 250),
-              //   animationCurve: Curves.easeInOutCubicEmphasized,
-              //   hapticFeedbackTypes: HapticFeedbackTypes.medium,
-              //   pinTheme: PinTheme(
-              //     activeColor: AppStyles.blue,
-              //     disabledColor: AppStyles.grey,
-              //     inactiveColor: AppStyles.grey,
-              //     errorBorderColor: AppStyles.red,
-              //     shape: PinCodeFieldShape.box,
-              //     fieldHeight: 50,
-              //     fieldWidth: 50,
-              //     borderRadius: BorderRadius.circular(12),
-              //   ),
-              //   appContext: context,
-              //   length: 6,
-              // ),
-              Icon(CupertinoIcons.mail_solid, size: 35, color: AppStyles.blue),
-              AppSpacing.v10,
+              AppSpacing.huge.vGap,
+              Icon(
+                CupertinoIcons.mail_solid,
+                size: 35,
+                color: context.colors.accent,
+              ),
+              AppSpacing.s10.vGap,
               Text(
                 "We've sent an email to ${widget.email}.\nOpen the link in it, then tap the button below.",
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              AppSpacing.v10,
+              AppSpacing.s10.vGap,
               Text.rich(
                 textAlign: TextAlign.center,
                 TextSpan(
-                  text: "Don't recieve an email?\n",
+                  text: "Don't receive an email?\n",
                   style: Theme.of(context).textTheme.bodySmall,
                   children: [
                     TextSpan(
                       text: "Click here!",
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppStyles.blue,
+                        color: context.colors.accent,
                         fontWeight: FontWeight.bold,
                       ),
-                      recognizer: TapGestureRecognizer()..onTap = () {},
+                      recognizer: _resendTap,
                     ),
                   ],
                 ),
               ),
-              AppSpacing.v48,
+              AppSpacing.huge.vGap,
               Obx(
-                () => ElevatedButton(
-                  onPressed: varifyController.isLoading.value
-                      ? null
-                      : () => varifyController.checkVerification(context),
-                  child: varifyController.isLoading.value
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppStyles.blue,
-                          ),
-                        )
-                      : const Text("I've verified, continue"),
+                () => AppButton(
+                  label: "I've verified, continue",
+                  isLoading: varifyController.isLoading.value,
+                  onPressed: () => varifyController.checkVerification(context),
                 ),
               ),
             ],

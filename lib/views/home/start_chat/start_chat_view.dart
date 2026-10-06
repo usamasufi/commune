@@ -2,7 +2,8 @@
 
 import 'package:commune/controllers/chat_controller.dart';
 import 'package:commune/controllers/start_chat_controller.dart';
-import 'package:commune/res/styles/app_styles.dart';
+import 'package:commune/routes/app_routes.dart';
+import 'package:commune/utils/context_extensions.dart';
 import 'package:commune/utils/phone_utils.dart';
 import 'package:commune/utils/utils.dart';
 import 'package:flutter/material.dart';
@@ -137,8 +138,8 @@ class _StartChatViewState extends State<StartChatView> {
       return RichText(
         text: TextSpan(
           text: displayText,
-          style: const TextStyle(
-            color: AppStyles.blue,
+          style: TextStyle(
+            color: context.colors.accent,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -152,18 +153,18 @@ class _StartChatViewState extends State<StartChatView> {
         children: [
           TextSpan(
             text: displayText.substring(0, rawIndex),
-            style: const TextStyle(color: AppStyles.black),
+            style: TextStyle(color: context.cs.onSurface),
           ),
           TextSpan(
             text: displayText.substring(rawIndex, endIndex),
-            style: const TextStyle(
-              color: AppStyles.blue,
+            style: TextStyle(
+              color: context.colors.accent,
               fontWeight: FontWeight.bold,
             ),
           ),
           TextSpan(
             text: displayText.substring(endIndex),
-            style: const TextStyle(color: AppStyles.black),
+            style: TextStyle(color: context.cs.onSurface),
           ),
         ],
       ),
@@ -190,7 +191,12 @@ class _StartChatViewState extends State<StartChatView> {
       ),
       body: SafeArea(
         child: startChatVC.isLoading
-            ? const Center(child: CircularProgressIndicator(strokeAlign: .25, color: AppStyles.blue))
+            ? Center(
+                child: CircularProgressIndicator(
+                  strokeAlign: .25,
+                  color: context.colors.accent,
+                ),
+              )
             : startChatVC.filteredContacts.isEmpty
             ? const Center(child: Text("No contacts found"))
             : ListView.builder(
@@ -251,7 +257,7 @@ class _StartChatViewState extends State<StartChatView> {
 
                       Navigator.pushReplacementNamed(
                         context,
-                        '/chat',
+                        AppRoutes.chat,
                         arguments: {'name': name, 'number': number},
                       );
                     },

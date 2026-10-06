@@ -1,5 +1,6 @@
 import 'package:commune/models/chat_message.dart';
 import 'package:commune/res/spacing/app_spacing.dart';
+import 'package:commune/utils/context_extensions.dart';
 import 'package:commune/widgets/chat/message_bubble.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/cupertino.dart';
@@ -98,9 +99,9 @@ class _MessageInputBarState extends State<MessageInputBar> {
                         child: ReplyQuote(
                           author: widget.replyAuthor ?? '',
                           text: reply.text,
-                          accent: Colors.blueAccent,
-                          background: Colors.grey.shade200,
-                          textColor: Colors.black87,
+                          accent: context.colors.quoteAccentTheirs,
+                          background: context.colors.surfaceMuted,
+                          textColor: context.colors.textEmphasis,
                         ),
                       ),
                       IconButton(
@@ -109,7 +110,7 @@ class _MessageInputBarState extends State<MessageInputBar> {
                       ),
                     ],
                   ),
-                  AppSpacing.v4,
+                  AppSpacing.xs.vGap,
                 ],
                 Row(
                   // Icons and the send button stay at the bottom as it grows.
@@ -121,8 +122,8 @@ class _MessageInputBarState extends State<MessageInputBar> {
                           minHeight: _barHeight,
                         ),
                         decoration: BoxDecoration(
-                          border: Border.all(),
-                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: context.cs.onSurface),
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Row(
@@ -138,12 +139,12 @@ class _MessageInputBarState extends State<MessageInputBar> {
                                 _showEmoji
                                     ? Icons.keyboard_alt_outlined
                                     : Icons.emoji_emotions_outlined,
-                                color: Colors.grey,
+                                color: context.colors.iconMuted,
                                 size: 24,
                               ),
                               onPressed: _toggleEmoji,
                             ),
-                            AppSpacing.h4,
+                            AppSpacing.xs.hGap,
                             Expanded(
                               child: TextField(
                                 controller: widget.controller,
@@ -166,13 +167,13 @@ class _MessageInputBarState extends State<MessageInputBar> {
                                 ),
                               ),
                             ),
-                            AppSpacing.h4,
-                            const SizedBox(
+                            AppSpacing.xs.hGap,
+                            SizedBox(
                               height: _iconSlot,
                               child: Center(
                                 child: Icon(
                                   Icons.attach_file,
-                                  color: Colors.grey,
+                                  color: context.colors.iconMuted,
                                   size: 24,
                                 ),
                               ),
@@ -181,14 +182,14 @@ class _MessageInputBarState extends State<MessageInputBar> {
                         ),
                       ),
                     ),
-                    AppSpacing.h4,
+                    AppSpacing.xs.hGap,
                     CircleAvatar(
                       radius: _barHeight / 2,
-                      backgroundColor: Colors.blueAccent,
+                      backgroundColor: context.colors.bubbleMine,
                       child: IconButton(
-                        icon: const Icon(
+                        icon: Icon(
                           CupertinoIcons.paperplane,
-                          color: Colors.white,
+                          color: context.colors.onBubbleMine,
                           size: 20,
                         ),
                         padding: const EdgeInsets.only(right: 2),

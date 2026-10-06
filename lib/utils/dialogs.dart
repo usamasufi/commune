@@ -1,4 +1,4 @@
-import 'package:commune/res/styles/app_styles.dart';
+import 'package:commune/utils/context_extensions.dart';
 import 'package:flutter/material.dart';
 
 /// Returns true only if the person taps the confirm button.
@@ -22,7 +22,7 @@ Future<bool> confirmDialog(
           onPressed: () => Navigator.pop(dialogContext, true),
           child: Text(
             confirmLabel,
-            style: const TextStyle(color: AppStyles.red),
+            style: TextStyle(color: dialogContext.colors.danger),
           ),
         ),
       ],
@@ -48,9 +48,9 @@ Future<DeleteScope?> deleteMessagesDialog(
           SimpleDialogOption(
             onPressed: () =>
                 Navigator.pop(dialogContext, DeleteScope.forEveryone),
-            child: const Text(
+            child: Text(
               'Delete for everyone',
-              style: TextStyle(color: AppStyles.red),
+              style: TextStyle(color: dialogContext.colors.danger),
             ),
           ),
         SimpleDialogOption(

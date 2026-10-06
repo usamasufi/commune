@@ -2,7 +2,6 @@
     package="com.muhammadusamaghafoor.commune">
 
     <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application

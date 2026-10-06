@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:commune/controllers/presence_controller.dart';
 import 'package:commune/models/presence.dart';
-import 'package:commune/res/styles/app_styles.dart';
+import 'package:commune/utils/context_extensions.dart';
 import 'package:commune/utils/time_utils.dart';
 import 'package:commune/widgets/expiry_builder.dart';
 import 'package:flutter/material.dart';
@@ -46,17 +46,23 @@ class _PeerStatusState extends State<PeerStatus> {
     final style = Theme.of(context).textTheme.bodySmall;
 
     if (Typing.isActive(widget.typingAt, now)) {
-      return Text('typing...', style: style?.copyWith(color: AppStyles.blue));
+      return Text(
+        'typing...',
+        style: style?.copyWith(color: context.colors.accent),
+      );
     }
     if (presence == null) return const SizedBox.shrink();
     if (presence.isOnlineAt(now)) {
-      return Text('online', style: style?.copyWith(color: AppStyles.blue));
+      return Text(
+        'online',
+        style: style?.copyWith(color: context.colors.accent),
+      );
     }
     final seen = presence.lastSeen;
     if (seen == null) return const SizedBox.shrink();
     return Text(
       formatLastSeen(seen.toDate()),
-      style: style?.copyWith(color: Colors.grey[600]),
+      style: style?.copyWith(color: context.colors.textMuted),
     );
   }
 }

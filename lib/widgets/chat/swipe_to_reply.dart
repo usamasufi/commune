@@ -1,3 +1,4 @@
+import 'package:commune/utils/context_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -63,7 +64,7 @@ class _SwipeToReplyState extends State<SwipeToReply> {
             padding: const EdgeInsets.only(left: 12),
             child: Opacity(
               opacity: (_dx / _triggerDrag).clamp(0.0, 1.0).toDouble(),
-              child: const Icon(Icons.reply, color: Colors.grey),
+              child: Icon(Icons.reply, color: context.colors.iconMuted),
             ),
           ),
           AnimatedContainer(

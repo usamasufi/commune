@@ -3,13 +3,15 @@ import 'package:commune/api/firebase_api.dart';
 import 'package:commune/controllers/auth_controller.dart';
 import 'package:commune/controllers/chat_controller.dart';
 import 'package:commune/res/spacing/app_spacing.dart';
-import 'package:commune/res/styles/app_styles.dart';
+import 'package:commune/routes/app_routes.dart';
+import 'package:commune/utils/context_extensions.dart';
+import 'package:commune/widgets/app_loader.dart';
+import 'package:commune/widgets/app_logo.dart';
 import 'package:commune/utils/dialogs.dart';
 import 'package:commune/utils/selection_state.dart';
 import 'package:commune/utils/time_utils.dart';
 import 'package:commune/utils/utils.dart';
 import 'package:commune/widgets/contact_avatar.dart';
-import 'package:commune/widgets/logo.dart';
 import 'package:commune/widgets/selection_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -116,7 +118,7 @@ class _HomeViewState extends State<HomeView> {
     }
     Navigator.pushNamed(
       context,
-      '/chat',
+      AppRoutes.chat,
       arguments: {'name': item.name, 'number': item.peer},
     );
   }
@@ -158,9 +160,7 @@ class _HomeViewState extends State<HomeView> {
                   final _ = chatVC.contactsVersion.value;
 
                   if (me.isEmpty) {
-                    return const Center(
-                      child: CircularProgressIndicator(color: AppStyles.blue),
-                    );
+                    return const AppLoader();
                   }
                   return StreamBuilder<ConversationDocs>(
                     stream: chatVC.conversationsStream(),
@@ -171,11 +171,7 @@ class _HomeViewState extends State<HomeView> {
                         );
                       }
                       if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Center(
-                          child: CircularProgressIndicator(
-                            color: AppStyles.blue,
-                          ),
-                        );
+                        return const AppLoader();
                       }
 
                       final all = (snapshot.data ?? []).map(_toItem).toList();
@@ -206,7 +202,7 @@ class _HomeViewState extends State<HomeView> {
           () => FloatingActionButton.extended(
             onPressed: chatVC.myNumber.value.isEmpty
                 ? null
-                : () => Navigator.pushNamed(context, '/startChat'),
+                : () => Navigator.pushNamed(context, AppRoutes.startChat),
             icon: const Icon(Icons.chat_bubble_outline),
             label: Text(
               'Start Chat',
@@ -238,7 +234,7 @@ class _HomeViewState extends State<HomeView> {
             PopupMenuItem(value: 'logout', child: Text('Logout')),
           ],
         ),
-        AppSpacing.h8,
+        AppSpacing.sm.hGap,
       ],
     );
   }
@@ -251,7 +247,9 @@ class _HomeViewState extends State<HomeView> {
         onChanged: (v) => setState(() => _query = v.trim()),
         constraints: const BoxConstraints(minHeight: 48),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+          ),
         ),
         textCapitalization: TextCapitalization.sentences,
         textStyle: WidgetStatePropertyAll(
@@ -263,9 +261,9 @@ class _HomeViewState extends State<HomeView> {
         hintStyle: WidgetStatePropertyAll(
           Theme.of(
             context,
-          ).textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
+          ).textTheme.bodyMedium?.copyWith(color: context.colors.textMuted),
         ),
-        leading: Icon(Icons.search, color: Colors.grey[600]),
+        leading: Icon(Icons.search, color: context.colors.textMuted),
         trailing: [
           if (_query.isNotEmpty)
             IconButton(
@@ -274,10 +272,8 @@ class _HomeViewState extends State<HomeView> {
               onPressed: _clearSearch,
             ),
         ],
-        backgroundColor: WidgetStatePropertyAll(
-          AppStyles.grey.withValues(alpha: 0.18),
-        ),
-        surfaceTintColor: WidgetStatePropertyAll(AppStyles.transparent),
+        backgroundColor: WidgetStatePropertyAll(context.colors.searchFill),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(0),
       ),
     );
@@ -289,7 +285,7 @@ class _HomeViewState extends State<HomeView> {
       final selected = _selection.contains(item.id);
       return ListTile(
         selected: selected,
-        selectedTileColor: AppStyles.blue.withValues(alpha: 0.1),
+        selectedTileColor: context.colors.selection,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         leading: ContactAvatar(
           name: item.name,
@@ -305,25 +301,15 @@ class _HomeViewState extends State<HomeView> {
             fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w500,
           ),
         ),
-        // subtitle: Text(
-        //   item.lastMessage,
-        //   maxLines: 1,
-        //   overflow: TextOverflow.ellipsis,
-        //   // Unread chats read darker, so they stand out in the list.
-        //   style: TextStyle(
-        //     color: hasUnread ? Colors.black87 : Colors.grey[600],
-        //     fontWeight: hasUnread ? FontWeight.w500 : FontWeight.normal,
-        //   ),
-        // ),
         // "typing..." replaces the last message while they type.
         subtitle: ExpiryBuilder(
           deadlines: [Typing.until(item.typingAt)],
           builder: (_) => Typing.isActive(item.typingAt, DateTime.now())
-              ? const Text(
+              ? Text(
                   'typing...',
                   maxLines: 1,
                   style: TextStyle(
-                    color: AppStyles.blue,
+                    color: context.colors.accent,
                     fontWeight: FontWeight.w500,
                   ),
                 )
@@ -333,7 +319,9 @@ class _HomeViewState extends State<HomeView> {
                   overflow: TextOverflow.ellipsis,
                   // Unread chats read darker, so they stand out in the list.
                   style: TextStyle(
-                    color: hasUnread ? Colors.black87 : Colors.grey[600],
+                    color: hasUnread
+                        ? context.colors.textEmphasis
+                        : context.colors.textMuted,
                     fontWeight: hasUnread ? FontWeight.w500 : FontWeight.normal,
                   ),
                 ),
@@ -359,11 +347,16 @@ class _HomeViewState extends State<HomeView> {
         Text(
           formatChatTime(item.time),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: hasUnread ? AppStyles.blue : Colors.grey[500],
+            color: hasUnread
+                ? context.colors.accent
+                : context.colors.textSubtle,
             fontWeight: hasUnread ? FontWeight.w600 : FontWeight.normal,
           ),
         ),
-        if (hasUnread) ...[AppSpacing.v4, _UnreadBadge(count: item.unread)],
+        if (hasUnread) ...[
+          AppSpacing.xs.vGap,
+          _UnreadBadge(count: item.unread),
+        ],
       ],
     );
   }
@@ -373,21 +366,21 @@ class _HomeViewState extends State<HomeView> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          logo(),
-          AppSpacing.v32,
+          const AppLogo(),
+          AppSpacing.xxl.vGap,
           Text(
             "There's no conversation yet",
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: Colors.grey[700],
+              color: context.colors.textSecondary,
               fontWeight: FontWeight.w500,
             ),
           ),
-          AppSpacing.v8,
+          AppSpacing.sm.vGap,
           Text(
             'Start a new chat to connect with friends.',
             style: Theme.of(
               context,
-            ).textTheme.bodySmall?.copyWith(color: Colors.grey[500]),
+            ).textTheme.bodySmall?.copyWith(color: context.colors.textSubtle),
             textAlign: TextAlign.center,
           ),
         ],
@@ -407,8 +400,8 @@ class _UnreadBadge extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 20),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: AppStyles.blue,
-        borderRadius: BorderRadius.circular(10),
+        color: context.colors.accent,
+        borderRadius: BorderRadius.circular(AppRadius.r10),
       ),
       child: Text(
         count > 99 ? '99+' : '$count',

@@ -1,5 +1,7 @@
 import 'package:commune/controllers/chat_controller.dart';
-import 'package:commune/res/styles/app_styles.dart';
+import 'package:commune/utils/context_extensions.dart';
+import 'package:commune/widgets/app_loader.dart';
+import 'package:commune/widgets/app_spinner.dart';
 import 'package:commune/utils/selection_state.dart';
 import 'package:commune/widgets/contact_avatar.dart';
 import 'package:flutter/material.dart';
@@ -45,9 +47,7 @@ class _ForwardViewState extends State<ForwardView> {
             }
             final docs = snapshot.data;
             if (docs == null) {
-              return const Center(
-                child: CircularProgressIndicator(color: AppStyles.blue),
-              );
+              return const AppLoader();
             }
             if (docs.isEmpty) {
               return const Center(child: Text('No chats to forward to yet'));
@@ -63,7 +63,7 @@ class _ForwardViewState extends State<ForwardView> {
                   () => CheckboxListTile(
                     value: _picked.contains(peer),
                     onChanged: _sending ? null : (_) => _picked.toggle(peer),
-                    activeColor: AppStyles.blue,
+                    activeColor: context.colors.accent,
                     controlAffinity: ListTileControlAffinity.trailing,
                     secondary: ContactAvatar(name: name, seed: peer),
                     title: Text(
@@ -83,14 +83,7 @@ class _ForwardViewState extends State<ForwardView> {
             ? FloatingActionButton.extended(
                 onPressed: _sending ? null : _send,
                 icon: _sending
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppStyles.white,
-                        ),
-                      )
+                    ? AppSpinner(size: 18, color: context.cs.onPrimary)
                     : const Icon(Icons.send),
                 label: Text(
                   'Send (${_picked.count})',

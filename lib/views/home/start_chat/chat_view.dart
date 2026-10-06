@@ -3,7 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:commune/controllers/chat_controller.dart';
 import 'package:commune/models/chat_message.dart';
 import 'package:commune/res/spacing/app_spacing.dart';
-import 'package:commune/res/styles/app_styles.dart';
+import 'package:commune/utils/context_extensions.dart';
+import 'package:commune/widgets/app_loader.dart';
 import 'package:commune/routes/app_routes.dart';
 import 'package:commune/utils/dialogs.dart';
 import 'package:commune/utils/phone_utils.dart';
@@ -289,7 +290,7 @@ class _ChatViewState extends State<ChatView> with WidgetsBindingObserver {
                             seed: _peer,
                             radius: 16,
                           ),
-                          AppSpacing.h8,
+                          AppSpacing.sm.hGap,
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -337,17 +338,17 @@ class _ChatViewState extends State<ChatView> with WidgetsBindingObserver {
         if (snap.data != false) return const SizedBox.shrink();
         return Container(
           width: double.infinity,
-          color: Colors.amber.shade100,
+          color: context.colors.warningBg,
           padding: const EdgeInsets.all(8),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.info, color: Colors.orange),
-              SizedBox(width: 8),
+              Icon(Icons.info, color: context.colors.warningFg),
+              AppSpacing.sm.hGap,
               Expanded(
                 child: Text(
                   'This number is not on Commune yet. They will see your '
                   'messages once they join.',
-                  style: TextStyle(color: Colors.orange),
+                  style: TextStyle(color: context.colors.warningFg),
                 ),
               ),
             ],
@@ -363,9 +364,7 @@ class _ChatViewState extends State<ChatView> with WidgetsBindingObserver {
     }
     final all = _messages;
     if (all == null) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppStyles.blue),
-      );
+      return const AppLoader();
     }
     final messages = _chatVC.visibleMessages(all, _conversation);
     if (messages.isEmpty) return const Center(child: Text('No messages yet'));
@@ -414,8 +413,8 @@ class _ChatViewState extends State<ChatView> with WidgetsBindingObserver {
           onTap: selecting ? () => _selection.toggle(message.id) : null,
           child: Container(
             color: selected
-                ? AppStyles.blue.withValues(alpha: 0.15)
-                : AppStyles.transparent,
+                ? context.colors.selectionStrong
+                : Colors.transparent,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: MessageBubble(
               message: message,

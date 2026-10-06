@@ -28,7 +28,10 @@ class MyApp extends StatelessWidget {
     return GetMaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Commune',
-      theme: AppTheme.lightTheme,
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      // Dark theme is wired but off: flip to ThemeMode.system when ready.
+      themeMode: ThemeMode.light,
       initialRoute: AppRoutes.splash,
       onGenerateRoute: AppRoutes.generateRoute,
       builder: (context, child) => GestureDetector(

@@ -1,5 +1,6 @@
 import 'package:commune/models/chat_message.dart';
 import 'package:commune/res/spacing/app_spacing.dart';
+import 'package:commune/utils/context_extensions.dart';
 import 'package:commune/utils/time_utils.dart';
 import 'package:flutter/material.dart';
 
@@ -23,10 +24,10 @@ class ReplyQuote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodySmall;
+    final style = context.text.bodySmall;
     // ClipRRect, because a rounded BoxDecoration can't have a one-sided border.
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
@@ -82,7 +83,8 @@ class MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textColor = isMe ? Colors.white : Colors.black87;
+    final colors = context.colors;
+    final textColor = isMe ? colors.onBubbleMine : colors.onBubbleTheirs;
     final reply = message.reply;
     final maxBubbleWidth = MediaQuery.sizeOf(context).width * 0.78;
 
@@ -94,19 +96,17 @@ class MessageBubble extends StatelessWidget {
           ReplyQuote(
             // author: replyAuthor ?? '',
             text: reply.text,
-            accent: isMe ? Colors.white : Colors.blueAccent,
-            background: isMe
-                ? Colors.white.withValues(alpha: 0.2)
-                : Colors.black.withValues(alpha: 0.06),
+            accent: isMe ? colors.quoteAccentMine : colors.quoteAccentTheirs,
+            background: isMe ? colors.quoteBgMine : colors.quoteBgTheirs,
             textColor: textColor,
           ),
-          AppSpacing.v6,
+          AppSpacing.s6.vGap,
         ],
         // Text(message.text, style: TextStyle(color: textColor)),
         message.deletedForEveryone
             ? _DeletedText(color: textColor)
             : Text(message.text, style: TextStyle(color: textColor)),
-        AppSpacing.v2,
+        AppSpacing.xxs.vGap,
         Align(
           alignment: Alignment.centerRight,
           child: _MessageMeta(message: message, isMe: isMe, isSeen: isSeen),
@@ -122,8 +122,8 @@ class MessageBubble extends StatelessWidget {
           margin: const EdgeInsets.symmetric(vertical: 4),
           padding: _padding,
           decoration: BoxDecoration(
-            color: isMe ? Colors.blueAccent : Colors.grey.shade300,
-            borderRadius: BorderRadius.circular(16),
+            color: isMe ? colors.bubbleMine : colors.bubbleTheirs,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           // Plain messages shrink to their text. A reply is sized from its own
           // message instead: IntrinsicWidth would also measure the quoted
@@ -171,7 +171,7 @@ class _DeletedText extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(Icons.block, size: 14, color: faded),
-        const SizedBox(width: 4),
+        AppSpacing.xs.hGap,
         Flexible(
           child: Text(
             ChatMessage.deletedText,
@@ -192,15 +192,14 @@ class _MessageMeta extends StatelessWidget {
     required this.isSeen,
   });
 
-  static const _seenColor = Colors.cyanAccent;
-
   final ChatMessage message;
   final bool isMe;
   final bool isSeen;
 
   @override
   Widget build(BuildContext context) {
-    final color = isMe ? Colors.white70 : Colors.black45;
+    final colors = context.colors;
+    final color = isMe ? colors.metaMine : colors.metaTheirs;
 
     if (message.isPending) {
       return Icon(Icons.access_time, size: 13, color: color);
@@ -215,11 +214,11 @@ class _MessageMeta extends StatelessWidget {
           ).textTheme.bodySmall?.copyWith(fontSize: 11, color: color),
         ),
         if (isMe) ...[
-          const SizedBox(width: 4),
+          AppSpacing.xs.hGap,
           Icon(
             isSeen ? Icons.done_all : Icons.done,
             size: 16,
-            color: isSeen ? _seenColor : color,
+            color: isSeen ? colors.seenTick : color,
           ),
         ],
       ],

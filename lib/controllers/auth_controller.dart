@@ -1,4 +1,5 @@
 import 'package:commune/controllers/presence_controller.dart';
+import 'package:commune/routes/app_routes.dart';
 import 'package:commune/utils/phone_utils.dart';
 import 'package:commune/utils/utils.dart';
 import 'package:flutter/material.dart';
@@ -192,7 +193,7 @@ class AuthController extends GetxController {
       context.showSnackBar('✔️ Verification email sent');
       Navigator.pushNamedAndRemoveUntil(
         context,
-        '/varification',
+        AppRoutes.varification,
         (route) => false,
         arguments: email,
       );
@@ -253,7 +254,11 @@ class AuthController extends GetxController {
   Future<void> checkVerification(BuildContext context) async {
     final user = _auth.currentUser;
     if (user == null) {
-      Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.login,
+        (route) => false,
+      );
       return;
     }
     isLoading.value = true;
@@ -269,7 +274,11 @@ class AuthController extends GetxController {
       await fresh.getIdToken(true); // refresh the email_verified claim
       await _markVerified(fresh);
       if (!context.mounted) return;
-      Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.home,
+        (route) => false,
+      );
     } on FirebaseAuthException catch (e) {
       if (context.mounted) {
         context.showSnackBar('❌ ${e.message ?? 'Something went wrong'}');
@@ -296,7 +305,11 @@ class AuthController extends GetxController {
     clearLoginFields();
     emailController.clear();
     if (!context.mounted) return;
-    Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      AppRoutes.login,
+      (route) => false,
+    );
   }
 
   /// ========================    Login    ========================
@@ -310,6 +323,10 @@ class AuthController extends GetxController {
   void clearLoginFields() {
     loginEmailController.clear();
     loginPassController.clear();
+    // clear() fires the live-validation listeners, which flag empty fields
+    // as errors; the form was reset on purpose, so start without errors.
+    loginEmailError.value = '';
+    loginPassError.value = '';
   }
 
   RxBool loginObsure = true.obs;

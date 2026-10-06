@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:commune/res/spacing/app_spacing.dart';
-import 'package:commune/widgets/logo.dart';
+import 'package:commune/routes/app_routes.dart';
+import 'package:commune/utils/context_extensions.dart';
+import 'package:commune/widgets/app_logo.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -25,13 +27,17 @@ class _SplashViewState extends State<SplashView> {
     if (!mounted) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      Navigator.pushNamedAndRemoveUntil(context, '/register', (r) => false);
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.register,
+        (r) => false,
+      );
     } else if (user.emailVerified) {
-      Navigator.pushNamedAndRemoveUntil(context, '/home', (r) => false);
+      Navigator.pushNamedAndRemoveUntil(context, AppRoutes.home, (r) => false);
     } else {
       Navigator.pushNamedAndRemoveUntil(
         context,
-        '/varification',
+        AppRoutes.varification,
         (r) => false,
         arguments: user.email ?? '',
       );
@@ -52,9 +58,9 @@ class _SplashViewState extends State<SplashView> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              logo(),
-              AppSpacing.v20,
-              Text('Commune', style: TextTheme.of(context).headlineLarge),
+              const AppLogo(),
+              AppSpacing.s20.vGap,
+              Text('Commune', style: context.text.headlineLarge),
             ],
           ),
         ),

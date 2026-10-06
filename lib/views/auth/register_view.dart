@@ -1,9 +1,11 @@
 import 'package:commune/controllers/auth_controller.dart';
 import 'package:commune/res/spacing/app_spacing.dart';
-import 'package:commune/res/styles/app_styles.dart';
+import 'package:commune/routes/app_routes.dart';
+import 'package:commune/utils/context_extensions.dart';
 import 'package:commune/utils/input_formatters.dart';
-import 'package:commune/widgets/custom_field.dart';
-import 'package:commune/widgets/logo.dart';
+import 'package:commune/widgets/app_button.dart';
+import 'package:commune/widgets/app_text_field.dart';
+import 'package:commune/widgets/auth_header.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -25,67 +27,38 @@ class _RegisterViewState extends State<RegisterView> {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 5),
+          padding: AppInsets.authScreen,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              AppSpacing.v48,
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  logo(),
-                  AppSpacing.h12,
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Commune",
-                        style: TextTheme.of(context).headlineLarge,
-                      ),
-                      AppSpacing.v8,
-                      Text(
-                        "Register yourself to connect\nwith friends.",
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.grey[500],
-                        ),
-                        textAlign: TextAlign.left,
-                      ),
-                    ],
-                  ),
-                ],
+              AppSpacing.huge.vGap,
+              const AuthHeader(
+                alignment: MainAxisAlignment.center,
+                subtitle: "Register yourself to connect\nwith friends.",
               ),
-              AppSpacing.v48,
-              Text(
-                "Register",
-                style: Theme.of(context).textTheme.headlineLarge,
-              ),
-              AppSpacing.v48,
+              AppSpacing.huge.vGap,
+              Text("Register", style: context.text.headlineLarge),
+              AppSpacing.huge.vGap,
               Obx(
-                () => customField(
-                  context,
+                () => AppTextField(
                   hintText: "Name",
-                  textCapitliz: TextCapitalization.words,
-                  preefixIcon: Icon(CupertinoIcons.person),
-                  kType: TextInputType.name,
+                  textCapitalization: TextCapitalization.words,
+                  prefixIcon: const Icon(CupertinoIcons.person),
+                  keyboardType: TextInputType.name,
                   controller: registerController.nameController,
-                  errorText: registerController.nameError.value.isEmpty
-                      ? null
-                      : registerController.nameError.value,
+                  errorText: registerController.nameError.errorOrNull,
                 ),
               ),
-              AppSpacing.v10,
+              AppSpacing.s10.vGap,
               Obx(
-                () => customField(
-                  context,
+                () => AppTextField(
                   hintText: "Phone Number (03000000000)",
-                  preefixIcon: Icon(CupertinoIcons.phone),
-                  kType: TextInputType.numberWithOptions(),
+                  prefixIcon: const Icon(CupertinoIcons.phone),
+                  keyboardType: const TextInputType.numberWithOptions(),
                   controller: registerController.numberController,
                   inputFormatters: [PkPhoneFormatter()],
-                  errorText: registerController.numberError.value.isEmpty
-                      ? null
-                      : registerController.numberError.value,
+                  errorText: registerController.numberError.errorOrNull,
                   onTap: () {
                     if (registerController.numberController.text.isEmpty) {
                       registerController.numberController.text = "+92 ";
@@ -101,24 +74,20 @@ class _RegisterViewState extends State<RegisterView> {
                   },
                 ),
               ),
-              AppSpacing.v10,
+              AppSpacing.s10.vGap,
               Obx(
-                () => customField(
-                  context,
+                () => AppTextField(
                   hintText: "Email (commune@example.com)",
-                  preefixIcon: Icon(Icons.alternate_email),
-                  kType: TextInputType.emailAddress,
+                  prefixIcon: const Icon(Icons.alternate_email),
+                  keyboardType: TextInputType.emailAddress,
                   controller: registerController.emailController,
                   inputFormatters: [EmailFormatter()],
-                  errorText: registerController.emailError.value.isEmpty
-                      ? null
-                      : registerController.emailError.value,
+                  errorText: registerController.emailError.errorOrNull,
                 ),
               ),
-              AppSpacing.v10,
+              AppSpacing.s10.vGap,
               Obx(
-                () => customField(
-                  context,
+                () => AppTextField(
                   hintText: "Password",
                   suffixIcon: GestureDetector(
                     onTap: () => registerController.toggleObscure(),
@@ -128,47 +97,37 @@ class _RegisterViewState extends State<RegisterView> {
                           : Icons.visibility,
                     ),
                   ),
-                  isObscure: registerController.obsure.value,
-                  preefixIcon: Icon(CupertinoIcons.lock),
-                  kType: TextInputType.visiblePassword,
+                  obscureText: registerController.obsure.value,
+                  prefixIcon: const Icon(CupertinoIcons.lock),
+                  keyboardType: TextInputType.visiblePassword,
                   controller: registerController.passwordController,
                   inputFormatters: [LengthLimitingTextInputFormatter(64)],
-                  errorText: registerController.passwordError.value.isEmpty
-                      ? null
-                      : registerController.passwordError.value,
+                  errorText: registerController.passwordError.errorOrNull,
                 ),
               ),
-
-              AppSpacing.v48,
+              AppSpacing.huge.vGap,
               Obx(
-                () => ElevatedButton(
-                  onPressed: registerController.isLoading.value
-                      ? null
-                      : () => registerController.registerUser(context),
-                  child: registerController.isLoading.value
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: AppStyles.blue),
-                        )
-                      : const Text('Verify Email'),
+                () => AppButton(
+                  label: 'Verify Email',
+                  isLoading: registerController.isLoading.value,
+                  onPressed: () => registerController.registerUser(context),
                 ),
               ),
-              AppSpacing.v16,
+              AppSpacing.lg.vGap,
               Text.rich(
                 TextSpan(
                   text: "Already have an account? ",
                   children: [
                     TextSpan(
                       text: "Login",
-                      style: TextTheme.of(
-                        context,
-                      ).bodyMedium?.copyWith(color: AppStyles.blue),
+                      style: context.text.bodyMedium?.copyWith(
+                        color: context.colors.accent,
+                      ),
                       recognizer: TapGestureRecognizer()
                         ..onTap = () {
                           Navigator.pushNamedAndRemoveUntil(
                             context,
-                            "/login",
+                            AppRoutes.login,
                             (route) => false,
                           );
                         },
@@ -181,82 +140,5 @@ class _RegisterViewState extends State<RegisterView> {
         ),
       ),
     );
-  }
-}
-
-class PhoneNumberFormatter extends TextInputFormatter {
-  final int maxLength;
-
-  PhoneNumberFormatter({this.maxLength = 10});
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    String text = newValue.text;
-
-    // Always keep prefix +92
-    if (!text.startsWith("+92")) {
-      text = "+92";
-    }
-
-    // Remove +92, 92, or 0 from user input (normalize suggestion/paste)
-    String digits = text
-        .replaceAll("+92", "")
-        .replaceAll("92", "")
-        .replaceAll(RegExp(r'[^0-9]'), ""); // keep only digits
-
-    if (digits.startsWith("0")) {
-      digits = digits.substring(1);
-    }
-
-    // Keep maxLength digits only
-    if (digits.length > maxLength) {
-      digits = digits.substring(0, maxLength);
-    }
-
-    // Final formatted text
-    final formatted = "+92$digits";
-
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.fromPosition(
-        TextPosition(offset: formatted.length),
-      ),
-    );
-  }
-}
-
-class EmailFormatter extends TextInputFormatter {
-  final RegExp _regExp = RegExp(r'^[a-zA-Z0-9._%+-]*@[a-zA-Z0-9.-]*$');
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    if (_regExp.hasMatch(newValue.text)) {
-      return newValue;
-    }
-    return oldValue;
-  }
-}
-
-class PasswordFormatter extends TextInputFormatter {
-  final int maxLength;
-
-  PasswordFormatter({this.maxLength = 20});
-
-  final RegExp _regExp = RegExp(r'^[a-zA-Z0-9!@#$%^&*()_+=-]*$');
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    if (!_regExp.hasMatch(newValue.text)) return oldValue;
-    if (newValue.text.length > maxLength) return oldValue;
-    return newValue;
   }
 }

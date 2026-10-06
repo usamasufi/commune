@@ -1,3 +1,5 @@
+import 'package:commune/res/spacing/app_spacing.dart';
+import 'package:commune/utils/context_extensions.dart';
 import 'package:commune/utils/time_utils.dart';
 import 'package:flutter/material.dart';
 
@@ -14,14 +16,14 @@ class DayChip extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 8),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: BoxDecoration(
-          color: Colors.grey.shade200,
-          borderRadius: BorderRadius.circular(12),
+          color: context.colors.surfaceMuted,
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         child: Text(
           formatDayHeader(date),
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: Colors.grey[700]),
+          style: context.text.bodySmall?.copyWith(
+            color: context.colors.textSecondary,
+          ),
         ),
       ),
     );

@@ -2,9 +2,12 @@
 
 import 'package:commune/controllers/auth_controller.dart';
 import 'package:commune/res/spacing/app_spacing.dart';
-import 'package:commune/res/styles/app_styles.dart';
-import 'package:commune/widgets/custom_field.dart';
-import 'package:commune/widgets/logo.dart';
+import 'package:commune/routes/app_routes.dart';
+import 'package:commune/utils/context_extensions.dart';
+import 'package:commune/utils/input_formatters.dart';
+import 'package:commune/widgets/app_button.dart';
+import 'package:commune/widgets/app_text_field.dart';
+import 'package:commune/widgets/auth_header.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -21,60 +24,48 @@ class LoginView extends StatefulWidget {
 class _LoginViewState extends State<LoginView> {
   final loginController = Get.put(AuthController());
 
+  Future<void> _login() async {
+    if (!loginController.loginValidations()) return;
+    final cred = await loginController.loginUserWithEmailPassword(context);
+    if (cred == null || !context.mounted) return;
+    loginController.clearLoginFields();
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      AppRoutes.home,
+      (route) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 5),
+          padding: AppInsets.authScreen,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              AppSpacing.v48,
-              Row(
-                children: [
-                  logo(),
-                  AppSpacing.h12,
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Commune",
-                        style: TextTheme.of(context).headlineLarge,
-                      ),
-                      AppSpacing.v8,
-                      Text(
-                        "Welcom! Login to connect\nwith friends.",
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.grey[500],
-                        ),
-                        textAlign: TextAlign.left,
-                      ),
-                    ],
-                  ),
-                ],
+              AppSpacing.huge.vGap,
+              const AuthHeader(
+                subtitle: "Welcome! Login to connect\nwith friends.",
               ),
-              AppSpacing.v48,
-              Text("Login", style: Theme.of(context).textTheme.headlineLarge),
-              AppSpacing.v48,
+              AppSpacing.huge.vGap,
+              Text("Login", style: context.text.headlineLarge),
+              AppSpacing.huge.vGap,
               Obx(
-                () => customField(
-                  context,
+                () => AppTextField(
                   hintText: "Email",
-                  preefixIcon: Icon(Icons.alternate_email),
-                  kType: TextInputType.emailAddress,
+                  prefixIcon: const Icon(Icons.alternate_email),
+                  keyboardType: TextInputType.emailAddress,
                   controller: loginController.loginEmailController,
                   inputFormatters: [EmailFormatter()],
-                  errorText: loginController.loginEmailError.value.isEmpty
-                      ? null
-                      : loginController.loginEmailError.value,
+                  errorText: loginController.loginEmailError.errorOrNull,
                 ),
               ),
-              AppSpacing.v10,
+              AppSpacing.s10.vGap,
               Obx(
-                () => customField(
-                  context,
+                () => AppTextField(
                   hintText: "Password",
                   suffixIcon: GestureDetector(
                     onTap: () => loginController.toggleLoginObscure(),
@@ -84,60 +75,37 @@ class _LoginViewState extends State<LoginView> {
                           : Icons.visibility,
                     ),
                   ),
-                  isObscure: loginController.loginObsure.value,
-                  preefixIcon: Icon(CupertinoIcons.lock),
-                  kType: TextInputType.visiblePassword,
+                  obscureText: loginController.loginObsure.value,
+                  prefixIcon: const Icon(CupertinoIcons.lock),
+                  keyboardType: TextInputType.visiblePassword,
                   controller: loginController.loginPassController,
                   inputFormatters: [LengthLimitingTextInputFormatter(64)],
-                  errorText: loginController.loginPassError.value.isEmpty
-                      ? null
-                      : loginController.loginPassError.value,
+                  errorText: loginController.loginPassError.errorOrNull,
                 ),
               ),
-              AppSpacing.v48,
+              AppSpacing.huge.vGap,
               Obx(
-                () => ElevatedButton(
-                  onPressed: loginController.isLoading.value
-                      ? null
-                      : () async {
-                          if (!loginController.loginValidations()) return;
-                          final cred = await loginController
-                              .loginUserWithEmailPassword(context);
-                          if (cred == null || !context.mounted) return;
-                          loginController.clearLoginFields();
-                          Navigator.pushNamedAndRemoveUntil(
-                            context,
-                            '/home',
-                            (route) => false,
-                          );
-                        },
-                  child: loginController.isLoading.value
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppStyles.blue,
-                          ),
-                        )
-                      : const Text("Login"),
+                () => AppButton(
+                  label: "Login",
+                  isLoading: loginController.isLoading.value,
+                  onPressed: _login,
                 ),
               ),
-              AppSpacing.v16,
+              AppSpacing.lg.vGap,
               Text.rich(
                 TextSpan(
                   text: "Don't have an account? ",
                   children: [
                     TextSpan(
                       text: "Register",
-                      style: TextTheme.of(
-                        context,
-                      ).bodyMedium?.copyWith(color: AppStyles.blue),
+                      style: context.text.bodyMedium?.copyWith(
+                        color: context.colors.accent,
+                      ),
                       recognizer: TapGestureRecognizer()
                         ..onTap = () {
                           Navigator.pushNamedAndRemoveUntil(
                             context,
-                            "/register",
+                            AppRoutes.register,
                             (route) => false,
                           );
                         },
@@ -150,57 +118,5 @@ class _LoginViewState extends State<LoginView> {
         ),
       ),
     );
-  }
-}
-
-class PhoneNumberFormatter extends TextInputFormatter {
-  final int maxLength;
-
-  PhoneNumberFormatter({this.maxLength = 11});
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final regExp = RegExp(r'^[0-9]*$');
-    if (!regExp.hasMatch(newValue.text)) return oldValue;
-
-    if (newValue.text.length > maxLength) return oldValue;
-
-    return newValue;
-  }
-}
-
-class EmailFormatter extends TextInputFormatter {
-  final RegExp _regExp = RegExp(r'^[a-zA-Z0-9._%+-]*@[a-zA-Z0-9.-]*$');
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    if (_regExp.hasMatch(newValue.text)) {
-      return newValue;
-    }
-    return oldValue;
-  }
-}
-
-class PasswordFormatter extends TextInputFormatter {
-  final int maxLength;
-
-  PasswordFormatter({this.maxLength = 20});
-
-  final RegExp _regExp = RegExp(r'^[a-zA-Z0-9!@#$%^&*()_+=-]*$');
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    if (!_regExp.hasMatch(newValue.text)) return oldValue;
-    if (newValue.text.length > maxLength) return oldValue;
-    return newValue;
   }
 }
