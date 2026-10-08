@@ -1,27 +1,15 @@
 PODS:
-  - contacts_service_plus (0.0.1):
-    - Flutter
   - Flutter (1.0.0)
-  - permission_handler_apple (9.3.0):
-    - Flutter
 
 DEPENDENCIES:
-  - contacts_service_plus (from `.symlinks/plugins/contacts_service_plus/ios`)
   - Flutter (from `Flutter`)
-  - permission_handler_apple (from `.symlinks/plugins/permission_handler_apple/ios`)
 
 EXTERNAL SOURCES:
-  contacts_service_plus:
-    :path: ".symlinks/plugins/contacts_service_plus/ios"
   Flutter:
     :path: Flutter
-  permission_handler_apple:
-    :path: ".symlinks/plugins/permission_handler_apple/ios"
 
 SPEC CHECKSUMS:
-  contacts_service_plus: f2ee95f6b48d8868d3c64216f2087fcd6b87d6c6
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
-  permission_handler_apple: 4ed2196e43d0651e8ff7ca3483a069d469701f2d
 
 PODFILE CHECKSUM: 3ba3a73b1b12adcf321a227a745625fe0888cc82
 

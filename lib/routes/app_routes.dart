@@ -2,7 +2,7 @@ import 'package:commune/views/auth/varification_view.dart';
 import 'package:commune/views/auth/login_view.dart';
 import 'package:commune/views/auth/register_view.dart';
 import 'package:commune/views/home/contact_details_view.dart';
-import 'package:commune/views/home/home_view.dart';
+import 'package:commune/views/home/main_shell.dart';
 import 'package:commune/views/home/start_chat/chat_view.dart';
 import 'package:commune/views/home/start_chat/start_chat_view.dart';
 import 'package:commune/views/splash/splash_view.dart';
@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:commune/views/home/forward_view.dart';
 
 class AppRoutes {
-  // Route names (don’t mistype strings)
   static const String splash = '/splash';
   static const String register = '/register';
   static const String varification = '/varification';
@@ -41,7 +40,7 @@ class AppRoutes {
       case login:
         return MaterialPageRoute(builder: (_) => const LoginView());
       case home:
-        return MaterialPageRoute(builder: (_) => const HomeView());
+        return MaterialPageRoute(builder: (_) => const MainShell());
       case startChat:
         return MaterialPageRoute(builder: (_) => const StartChatView());
       case chat:

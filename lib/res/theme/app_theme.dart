@@ -172,6 +172,33 @@ class AppTheme {
         ),
       ),
 
+      // 🧭 Bottom navigation
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: cs.surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: c.accentSoft,
+        elevation: 0,
+        height: 64,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? c.accent
+                : c.iconMuted,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => GoogleFonts.poppins(
+            fontSize: 12,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w600
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? c.accent
+                : c.textMuted,
+          ),
+        ),
+      ),
+
       // 📌 Icons
       iconTheme: IconThemeData(color: onSurface),
     );

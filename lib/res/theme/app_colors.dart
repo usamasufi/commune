@@ -26,6 +26,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.seenTick,
     required this.surfaceMuted,
     required this.searchFill,
+    required this.skeletonBase,
+    required this.skeletonHighlight,
     required this.textEmphasis,
     required this.textSecondary,
     required this.textMuted,
@@ -63,6 +65,10 @@ class AppColors extends ThemeExtension<AppColors> {
   // Surfaces
   final Color surfaceMuted;
   final Color searchFill;
+
+  // Loading skeletons
+  final Color skeletonBase;
+  final Color skeletonHighlight;
 
   // Text / icons
   final Color textEmphasis;
@@ -115,6 +121,8 @@ class AppColors extends ThemeExtension<AppColors> {
     seenTick: Colors.cyanAccent,
     surfaceMuted: Colors.grey.shade200,
     searchFill: Colors.grey.withValues(alpha: 0.18),
+    skeletonBase: Colors.grey.shade300,
+    skeletonHighlight: Colors.grey.shade100,
     textEmphasis: Colors.black87,
     textSecondary: Colors.grey.shade700,
     textMuted: Colors.grey.shade600,
@@ -149,6 +157,8 @@ class AppColors extends ThemeExtension<AppColors> {
     seenTick: Colors.cyanAccent,
     surfaceMuted: const Color(0xFF2C2C2E),
     searchFill: Colors.white.withValues(alpha: 0.10),
+    skeletonBase: const Color(0xFF2C2C2E),
+    skeletonHighlight: const Color(0xFF3A3A3C),
     textEmphasis: Colors.white,
     textSecondary: Colors.grey.shade400,
     textMuted: Colors.grey.shade400,
@@ -183,6 +193,8 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? seenTick,
     Color? surfaceMuted,
     Color? searchFill,
+    Color? skeletonBase,
+    Color? skeletonHighlight,
     Color? textEmphasis,
     Color? textSecondary,
     Color? textMuted,
@@ -215,6 +227,8 @@ class AppColors extends ThemeExtension<AppColors> {
       seenTick: seenTick ?? this.seenTick,
       surfaceMuted: surfaceMuted ?? this.surfaceMuted,
       searchFill: searchFill ?? this.searchFill,
+      skeletonBase: skeletonBase ?? this.skeletonBase,
+      skeletonHighlight: skeletonHighlight ?? this.skeletonHighlight,
       textEmphasis: textEmphasis ?? this.textEmphasis,
       textSecondary: textSecondary ?? this.textSecondary,
       textMuted: textMuted ?? this.textMuted,
@@ -253,6 +267,8 @@ class AppColors extends ThemeExtension<AppColors> {
       seenTick: l(seenTick, other.seenTick),
       surfaceMuted: l(surfaceMuted, other.surfaceMuted),
       searchFill: l(searchFill, other.searchFill),
+      skeletonBase: l(skeletonBase, other.skeletonBase),
+      skeletonHighlight: l(skeletonHighlight, other.skeletonHighlight),
       textEmphasis: l(textEmphasis, other.textEmphasis),
       textSecondary: l(textSecondary, other.textSecondary),
       textMuted: l(textMuted, other.textMuted),

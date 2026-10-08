@@ -1,6 +1,7 @@
 // ignore_for_file: use_build_context_synchronously
 
 import 'package:commune/controllers/auth_controller.dart';
+import 'package:commune/controllers/chat_controller.dart';
 import 'package:commune/res/spacing/app_spacing.dart';
 import 'package:commune/routes/app_routes.dart';
 import 'package:commune/utils/context_extensions.dart';
@@ -28,6 +29,15 @@ class _LoginViewState extends State<LoginView> {
     if (!loginController.loginValidations()) return;
     final cred = await loginController.loginUserWithEmailPassword(context);
     if (cred == null || !context.mounted) return;
+    // Load the home data while the button still shows progress, so the chat
+    // list opens ready instead of on a skeleton.
+    loginController.isLoading.value = true;
+    try {
+      await ChatController.warmUp();
+    } finally {
+      loginController.isLoading.value = false;
+    }
+    if (!context.mounted) return;
     loginController.clearLoginFields();
     Navigator.pushNamedAndRemoveUntil(
       context,

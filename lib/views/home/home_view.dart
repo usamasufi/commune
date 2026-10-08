@@ -5,7 +5,8 @@ import 'package:commune/controllers/chat_controller.dart';
 import 'package:commune/res/spacing/app_spacing.dart';
 import 'package:commune/routes/app_routes.dart';
 import 'package:commune/utils/context_extensions.dart';
-import 'package:commune/widgets/app_loader.dart';
+import 'package:commune/widgets/app_button.dart';
+import 'package:commune/widgets/chat_list_skeleton.dart';
 import 'package:commune/widgets/app_logo.dart';
 import 'package:commune/utils/dialogs.dart';
 import 'package:commune/utils/selection_state.dart';
@@ -56,7 +57,9 @@ class _HomeViewState extends State<HomeView> {
   @override
   void initState() {
     super.initState();
-    FirebaseApi().initNotifications();
+    // Android shows one permission dialog at a time, so ask for notifications
+    // only after the contacts dialog is done.
+    chatVC.contactsLoaded.whenComplete(() => FirebaseApi().initNotifications());
     Get.put(PresenceController()); // keeps my online / last-seen up to date
   }
 
@@ -160,38 +163,25 @@ class _HomeViewState extends State<HomeView> {
                   final _ = chatVC.contactsVersion.value;
 
                   if (me.isEmpty) {
-                    return const AppLoader();
+                    return chatVC.profileFailed.value
+                        ? _profileError(context)
+                        : const ChatListSkeleton();
                   }
                   return StreamBuilder<ConversationDocs>(
                     stream: chatVC.conversationsStream(),
-                    builder: (context, snapshot) {
-                      if (snapshot.hasError) {
-                        return const Center(
-                          child: Text('Could not load chats'),
-                        );
-                      }
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const AppLoader();
-                      }
-
-                      final all = (snapshot.data ?? []).map(_toItem).toList();
-                      if (all.isEmpty) return _emptyState(context);
-
-                      final items = all.where(_matches).toList();
-                      if (items.isEmpty) {
-                        return Center(child: Text('No chats match "$_query"'));
-                      }
-
-                      return ListView.builder(
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        // Keeps the last chat clear of the floating button.
-                        padding: const EdgeInsets.only(bottom: 88),
-                        itemCount: items.length,
-                        itemBuilder: (context, index) =>
-                            _buildChatTile(context, items[index]),
-                      );
-                    },
+                    // Reuse the last result so coming back to this screen
+                    // never flashes a loader.
+                    initialData: chatVC.hasLoadedConversations
+                        ? chatVC.latestConversations
+                        : null,
+                    builder: (context, snapshot) => AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      layoutBuilder: (current, previous) => Stack(
+                        fit: StackFit.expand,
+                        children: [...previous, ?current],
+                      ),
+                      child: _buildBody(context, snapshot),
+                    ),
                   );
                 }),
               ),
@@ -209,6 +199,89 @@ class _HomeViewState extends State<HomeView> {
               style: Theme.of(context).textTheme.labelLarge,
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody(
+    BuildContext context,
+    AsyncSnapshot<ConversationDocs> snapshot,
+  ) {
+    if (snapshot.hasError) {
+      return const Center(
+        key: ValueKey('error'),
+        child: Text('Could not load chats'),
+      );
+    }
+    // Skeleton only until the first result (the local cache answers in ms).
+    if (!snapshot.hasData) {
+      return const ChatListSkeleton(key: ValueKey('skeleton'));
+    }
+
+    final all = snapshot.data!.map(_toItem).toList();
+    if (all.isEmpty) {
+      return KeyedSubtree(
+        key: const ValueKey('empty'),
+        child: _emptyState(context),
+      );
+    }
+
+    final items = all.where(_matches).toList();
+    if (items.isEmpty) {
+      return Center(
+        key: const ValueKey('no-match'),
+        child: Text('No chats match "$_query"'),
+      );
+    }
+
+    return ListView.builder(
+      key: const ValueKey('list'),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      // Keeps the last chat clear of the floating button.
+      padding: const EdgeInsets.only(bottom: 88),
+      itemCount: items.length,
+      itemBuilder: (context, index) => _buildChatTile(context, items[index]),
+    );
+  }
+
+  Widget _profileError(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.cloud_off_outlined,
+              size: 48,
+              color: context.colors.iconMuted,
+            ),
+            AppSpacing.lg.vGap,
+            Text(
+              "Couldn't load your account",
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: context.colors.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            AppSpacing.sm.vGap,
+            Text(
+              'Check your connection and try again. If it keeps happening, '
+              'log out and log in again.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.colors.textSubtle),
+              textAlign: TextAlign.center,
+            ),
+            AppSpacing.xl.vGap,
+            AppButton(label: 'Retry', onPressed: chatVC.retryProfile),
+            AppSpacing.sm.vGap,
+            TextButton(
+              onPressed: () => Get.put(AuthController()).logout(context),
+              child: const Text('Log out'),
+            ),
+          ],
         ),
       ),
     );
@@ -247,9 +320,7 @@ class _HomeViewState extends State<HomeView> {
         onChanged: (v) => setState(() => _query = v.trim()),
         constraints: const BoxConstraints(minHeight: 48),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-          ),
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
         ),
         textCapitalization: TextCapitalization.sentences,
         textStyle: WidgetStatePropertyAll(
@@ -353,10 +424,7 @@ class _HomeViewState extends State<HomeView> {
             fontWeight: hasUnread ? FontWeight.w600 : FontWeight.normal,
           ),
         ),
-        if (hasUnread) ...[
-          AppSpacing.xs.vGap,
-          _UnreadBadge(count: item.unread),
-        ],
+        if (hasUnread) ...[AppSpacing.xs.vGap, _UnreadBadge(count: item.unread)],
       ],
     );
   }

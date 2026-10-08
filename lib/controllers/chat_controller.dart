@@ -4,11 +4,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:commune/models/chat_message.dart';
 import 'package:commune/models/presence.dart';
 import 'package:commune/utils/phone_utils.dart';
-import 'package:contacts_service_plus/contacts_service_plus.dart';
+import 'package:commune/services/device_contacts_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 class PeerNotRegisteredException implements Exception {
   const PeerNotRegisteredException();
@@ -42,11 +41,57 @@ class ChatController extends GetxController {
   /// event to late listeners, so screens opened later start from this.
   ConversationDocs get latestConversations => _latestDocs;
 
+  bool _conversationsLoaded = false;
+
+  /// True once the first batch of conversations has arrived (even if empty).
+  bool get hasLoadedConversations => _conversationsLoaded;
+
+  late Future<void> _profileLoaded;
+
+  /// Completes when the contacts permission flow and contact read are done.
+  late final Future<void> contactsLoaded;
+
+  /// True when my profile could not be loaded (no document, no permission,
+  /// no network). The UI shows an error with a retry instead of loading forever.
+  final RxBool profileFailed = false.obs;
+
+  /// Creates (or reuses) the controller and loads what the home screen needs.
+  /// Capped, so a slow network can never block the caller (splash, login).
+  static Future<void> warmUp({Duration timeout = const Duration(seconds: 4)}) =>
+      Get.put(ChatController()).preload().timeout(
+        timeout,
+        onTimeout: () => debugPrint(
+          'ChatController: warm-up gave up after ${timeout.inSeconds}s',
+        ),
+      );
+
   @override
   void onInit() {
     super.onInit();
-    _loadProfile();
-    _loadContacts();
+    _profileLoaded = _loadProfile();
+    contactsLoaded = _loadContacts();
+  }
+
+  /// Resolves once my profile and the first batch of conversations are in
+  /// memory, so the first screen can render without a loader. Used by the
+  /// splash screen. Never throws; contacts are not awaited (that would block
+  /// on the permission dialog).
+  Future<void> preload() async {
+    try {
+      await _profileLoaded;
+      if (myNumber.value.isEmpty) {
+        debugPrint('ChatController: preload skipped, profile has no number');
+        return;
+      }
+      final watch = Stopwatch()..start();
+      final docs = await conversationsStream().first;
+      debugPrint(
+        'ChatController: first conversations (${docs.length}) '
+        'in ${watch.elapsedMilliseconds}ms',
+      );
+    } catch (e) {
+      debugPrint('ChatController.preload failed: $e');
+    }
   }
 
   @override
@@ -126,6 +171,7 @@ class ChatController extends GetxController {
           final docs =
               snap.docs.where((d) => !isConversationHidden(d.data())).toList()
                 ..sort((a, b) => time(b.data()).compareTo(time(a.data())));
+          _conversationsLoaded = true;
           return _latestDocs = docs;
         });
   }
@@ -345,28 +391,57 @@ class ChatController extends GetxController {
   Future<void> _loadProfile() async {
     final uid = _auth.currentUser?.uid;
     if (uid == null) return;
+    profileFailed.value = false;
+    final watch = Stopwatch()..start();
+    final ref = _firestore.collection('users').doc(uid);
     try {
-      final data = (await _firestore.collection('users').doc(uid).get()).data();
+      // Cache first: my own profile rarely changes, so there is no reason to
+      // wait for the network on every launch. Falls back to the server on the
+      // first launch (or if the cache was cleared).
+      Map<String, dynamic>? data;
+      var source = 'cache';
+      try {
+        data = (await ref.get(const GetOptions(source: Source.cache))).data();
+      } catch (_) {
+        // Not cached yet.
+      }
+      // A cached document can be partial: it may hold only the fields this
+      // device wrote (e.g. `isEmailVerified` at login on a fresh install). So
+      // it is trusted only if it has my number; otherwise ask the server.
+      if (_numberFrom(data).isEmpty) {
+        source = 'server';
+        data = (await ref.get()).data();
+      }
+      debugPrint(
+        'ChatController: profile from $source in ${watch.elapsedMilliseconds}ms '
+        '(${data == null ? 'document missing' : 'has number: ${_numberFrom(data).isNotEmpty}'})',
+      );
       myName = (data?['name'] as String?)?.trim() ?? '';
       // Set last: the UI waits on this value.
-      myNumber.value = PhoneUtils.normalize(
-        (data?['phoneNumber'] ?? data?['phone'] ?? '') as String,
-      );
+      myNumber.value = _numberFrom(data);
     } catch (e) {
       debugPrint('ChatController._loadProfile failed: $e');
     }
+    // Without my number nothing else can work; say so instead of loading forever.
+    if (myNumber.value.isEmpty) profileFailed.value = true;
   }
+
+  String _numberFrom(Map<String, dynamic>? data) => PhoneUtils.normalize(
+    (data?['phoneNumber'] ?? data?['phone'] ?? '') as String,
+  );
+
+  /// Retry button on the "couldn't load your account" screen.
+  Future<void> retryProfile() => _profileLoaded = _loadProfile();
 
   Future<void> _loadContacts() async {
     try {
-      final status = await Permission.contacts.request();
-      if (!status.isGranted) return;
-      final contacts = await ContactsService.getContacts(withThumbnails: false);
+      final contacts = await DeviceContactsService.load();
+      if (contacts == null) return; // permission not granted
       for (final c in contacts) {
         final name = c.displayName?.trim();
         if (name == null || name.isEmpty) continue;
-        for (final p in c.phones ?? []) {
-          final n = PhoneUtils.normalize(p.value ?? '');
+        for (final p in c.phones) {
+          final n = PhoneUtils.normalize(p);
           if (n.isNotEmpty) _contactNames.putIfAbsent(n, () => name);
         }
       }

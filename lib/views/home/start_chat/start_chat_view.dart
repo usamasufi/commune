@@ -1,15 +1,12 @@
-// ignore_for_file: use_build_context_synchronously
-
 import 'package:commune/controllers/chat_controller.dart';
 import 'package:commune/controllers/start_chat_controller.dart';
+import 'package:commune/services/device_contacts_service.dart';
 import 'package:commune/routes/app_routes.dart';
 import 'package:commune/utils/context_extensions.dart';
 import 'package:commune/utils/phone_utils.dart';
 import 'package:commune/utils/utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:contacts_service_plus/contacts_service_plus.dart';
 
 class StartChatView extends StatefulWidget {
   const StartChatView({super.key});
@@ -36,17 +33,23 @@ class _StartChatViewState extends State<StartChatView> {
   }
 
   Future<void> _loadContacts() async {
-    final status = await Permission.contacts.request();
+    List<DeviceContact>? contacts;
+    try {
+      contacts = await DeviceContactsService.load();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => startChatVC.isLoading = false);
+      context.showSnackBar('Could not load contacts');
+      return;
+    }
     if (!mounted) return;
-    if (!status.isGranted) {
+    if (contacts == null) {
       setState(() => startChatVC.isLoading = false);
       context.showSnackBar('Contacts permission denied');
       return;
     }
-    final contacts = await ContactsService.getContacts(withThumbnails: false);
-    if (!mounted) return;
     setState(() {
-      startChatVC.contacts = contacts.toList();
+      startChatVC.contacts = contacts!;
       startChatVC.filteredContacts = startChatVC.contacts;
       startChatVC.isLoading = false;
     });
@@ -64,22 +67,18 @@ class _StartChatViewState extends State<StartChatView> {
 
         // ✅ Match by name
         if (name.toLowerCase().contains(rawQuery.toLowerCase())) {
-          if (c.phones?.isNotEmpty == true) {
-            tempMatched[c.identifier ?? c.hashCode.toString()] = _cleanNumber(
-              c.phones!.first.value ?? "No number",
-            );
+          if (c.phones.isNotEmpty) {
+            tempMatched[c.id] = _cleanNumber(c.phones.first);
           }
           return true;
         }
 
         // ✅ Match by number
-        for (final p in c.phones ?? []) {
-          final number = _normalizeNumber(p.value ?? "");
+        for (final p in c.phones) {
+          final number = _normalizeNumber(p);
 
           if (number.contains(normalizedQuery)) {
-            tempMatched[c.identifier ?? c.hashCode.toString()] = _cleanNumber(
-              p.value ?? "No number",
-            );
+            tempMatched[c.id] = _cleanNumber(p);
             return true;
           }
         }
@@ -206,19 +205,13 @@ class _StartChatViewState extends State<StartChatView> {
                 itemBuilder: (context, index) {
                   final contact = startChatVC.filteredContacts[index];
                   final matchedNumber =
-                      startChatVC.matchedNumbers[contact.identifier ??
-                          contact.hashCode.toString()] ??
-                      (contact.phones?.isNotEmpty == true
-                          ? contact.phones!.first.value ?? "No number"
+                      startChatVC.matchedNumbers[contact.id] ??
+                      (contact.phones.isNotEmpty
+                          ? contact.phones.first
                           : "No number");
 
                   return ListTile(
-                    leading:
-                        (contact.avatar != null && contact.avatar!.isNotEmpty)
-                        ? CircleAvatar(
-                            backgroundImage: MemoryImage(contact.avatar!),
-                          )
-                        : const CircleAvatar(child: Icon(Icons.person)),
+                    leading: const CircleAvatar(child: Icon(Icons.person)),
                     title: _highlightText(
                       contact.displayName ?? "Unknown",
                       query,
@@ -230,11 +223,9 @@ class _StartChatViewState extends State<StartChatView> {
                       isNumber: true, // ✅ normalize number search
                     ),
                     onTap: () async {
-                      final key =
-                          contact.identifier ?? contact.hashCode.toString();
                       final rawNumber =
-                          startChatVC.matchedNumbers[key] ??
-                          contact.phones?.firstOrNull?.value ??
+                          startChatVC.matchedNumbers[contact.id] ??
+                          contact.phones.firstOrNull ??
                           '';
                       final number = PhoneUtils.normalize(rawNumber);
                       if (number.isEmpty) {

@@ -1,5 +1,4 @@
-import 'dart:async';
-
+import 'package:commune/controllers/chat_controller.dart';
 import 'package:commune/res/spacing/app_spacing.dart';
 import 'package:commune/routes/app_routes.dart';
 import 'package:commune/utils/context_extensions.dart';
@@ -15,12 +14,24 @@ class SplashView extends StatefulWidget {
 }
 
 class _SplashViewState extends State<SplashView> {
-  Timer? _timer;
+  /// Keeps the logo on screen long enough to register, even when everything
+  /// is already cached.
+  static const _minDuration = Duration(seconds: 1);
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(seconds: 2), _route);
+    _start();
+  }
+
+  Future<void> _start() async {
+    final user = FirebaseAuth.instance.currentUser;
+    await Future.wait([
+      Future<void>.delayed(_minDuration),
+      // Load the home data while the logo is showing, so home opens ready.
+      if (user != null && user.emailVerified) ChatController.warmUp(),
+    ]);
+    _route();
   }
 
   void _route() {
@@ -42,12 +53,6 @@ class _SplashViewState extends State<SplashView> {
         arguments: user.email ?? '',
       );
     }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
   }
 
   @override
