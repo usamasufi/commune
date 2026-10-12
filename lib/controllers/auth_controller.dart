@@ -30,7 +30,6 @@ class AuthController extends GetxController {
   void clearFields() {
     nameController.clear();
     numberController.clear();
-    // emailController.clear();
     passwordController.clear();
   }
 
